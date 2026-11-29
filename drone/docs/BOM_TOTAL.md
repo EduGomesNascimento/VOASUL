@@ -1,4 +1,4 @@
-# BOM total do drone VoaSul (versão mínima)
+# BOM total do drone VoaSul (custos)
 
 Drone com BMI160 + BMP280, 2 ultrassons e 2 IR (fluxo óptico opcional), pilotado pelo celular através da estação terra (ESP32-C3 na capinha, ESP-NOW até o drone; ver TERRA.md). Placa feita em casa por transferência térmica + percloreto (Fase 3 do PLANO_DE_MONTAGEM.md). "tem" vem das suas marcações na lista de compras. Preço da AliExpress de 10/11/2026 ("a partir de", sem frete e imposto); "~" é estimativa. Planilha: `BOM_TOTAL.csv`.
 
@@ -6,11 +6,11 @@ Drone com BMI160 + BMP280, 2 ultrassons e 2 IR (fluxo óptico opcional), pilotad
 
 | | R$ |
 |---|---|
-| Drone + estação terra + fabricar a placa (comum às duas energias) | R$ 152,60 |
+| Drone + estação terra + fabricar a placa (comum às duas energias) | R$ 115,60 |
 | + Energia A: bateria | R$ 90,91 |
 | + Energia B: cabo do chão | R$ 9,00 |
-| **Total com bateria** | **R$ 243,51** |
-| **Total com cabo** | **R$ 161,60** |
+| **Total com bateria** | **R$ 206,51** |
+| **Total com cabo** | **R$ 124,60** |
 
 Imposto da AliExpress (compra abaixo de US$ 50): o carrinho mostra; conte uns 20 a 45 % a mais sobre a parte da AliExpress. Chega em 2 a 5 semanas. Se não der para esperar, o BMI160 sai ~R$ 26 mais caro na MB3.
 
@@ -30,10 +30,10 @@ Imposto da AliExpress (compra abaixo de US$ 50): o carrinho mostra; conte uns 20
 | 1 | Eletrolitico 470 uF 10-16 V (D6,3) | C2 | ✅ tem |  | — |
 | 4 | Resistor 100 ohm (100-220 ohm servem) | R1-R4 | ✅ tem |  | — |
 | 6 | Resistor 10 k (8k2 + 2k em serie servem) | R5-R10 | ✅ tem |  | — |
-| 2 | Resistor 1 k (so com o sonar) | R11, R12 | opcional |  | — |
-| 2 | Resistor 2 k (so com o sonar) | R13, R14 | opcional |  | — |
+| 2 | Resistor 1 k (divisor do ECHO do sonar) | R11, R12 | ✅ tem |  | — |
+| 2 | Resistor 2 k (divisor do ECHO; 1k8 ou 2k2 servem) | R13, R14 | ✅ tem |  | — |
 | 1 | Barra femea 1x40 (corta 2 x 19) | U1 | ✅ tem |  | — |
-| 1 | Barra macho 1x40 (J2/J3/J4 opcionais na versao minima) | U3, U4, J2-J4 | ✅ tem |  | — |
+| 1 | Barra macho 1x40 (BMI160, BMP280 e conectores) | U3, U4, J2-J4 | ✅ tem |  | — |
 | 1 | Fenolite 15x20 face simples (da 2 discos) (placa + reserva) | placa | 🛒 comprar | MB3 | R$ 19,00 |
 | 2 | Ultrassom HC-SR04 (baixo + frente) | J2 | ✅ tem |  | — |
 | 2 | IR de obstaculo FC-51 (esquerdo + direito) (~; os de domo branco (PIR) nao servem) | J3 | 🛒 comprar | Mercado Livre | R$ 10,00 |
@@ -44,9 +44,9 @@ Imposto da AliExpress (compra abaixo de US$ 50): o carrinho mostra; conte uns 20
 | Qtd | Item | Onde vai | Situação | Comprar em | R$ |
 |---|---|---|---|---|---|
 | 2 | Papel transfer amarelo para placa (A4) (~R$ 2-3 a folha; couche/glossy serve com mais paciencia) | transferencia | 🛒 comprar | Mercado Livre | R$ 5,00 |
-| 1 | Percloreto de ferro em po, 250 g (~; rende 500 ml, sobra para varias placas) | corrosao | 🛒 comprar | Mercado Livre | R$ 20,00 |
-| 1 | Caneta permanente para retoque (~; tipo retroprojetor) | trilha falhada | 🛒 comprar | papelaria | R$ 5,00 |
-| 1 | Brocas 0,9 / 1,0 / 1,3 mm (~; so se a escola/robotica nao tiver) | furos | 🛒 comprar | AliExpress | R$ 12,00 |
+| 1 | Percloreto de ferro em po, 250 g (ja tem) | corrosao | ✅ tem |  | — |
+| 1 | Caneta permanente para retoque (ja tem) | trilha falhada | ✅ tem |  | — |
+| 1 | Brocas 0,9 / 1,0 / 1,3 mm (tem na robotica) | furos | ✅ tem |  | — |
 | 1 | Micro retifica ou furadeira, ferro de passar, palha de aco, luvas, oculos, pote plastico (escola / casa) |  | ✅ tem |  | — |
 
 ## Drone: voo

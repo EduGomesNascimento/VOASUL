@@ -23,10 +23,10 @@ ITENS = [
     ('Drone: placa', 'Eletrolitico 470 uF 10-16 V (D6,3)', 1, 'C2', T, '', 0, 0, ''),
     ('Drone: placa', 'Resistor 100 ohm', 4, 'R1-R4', T, '', 0, 0, '100-220 ohm servem'),
     ('Drone: placa', 'Resistor 10 k', 6, 'R5-R10', T, '', 0, 0, '8k2 + 2k em serie servem'),
-    ('Drone: placa', 'Resistor 1 k', 2, 'R11, R12', O, '', 0, 0, 'so com o sonar'),
-    ('Drone: placa', 'Resistor 2 k', 2, 'R13, R14', O, '', 0, 0, 'so com o sonar'),
+    ('Drone: placa', 'Resistor 1 k', 2, 'R11, R12', T, '', 0, 0, 'divisor do ECHO do sonar'),
+    ('Drone: placa', 'Resistor 2 k', 2, 'R13, R14', T, '', 0, 0, 'divisor do ECHO; 1k8 ou 2k2 servem'),
     ('Drone: placa', 'Barra femea 1x40 (corta 2 x 19)', 1, 'U1', T, '', 0, 0, ''),
-    ('Drone: placa', 'Barra macho 1x40', 1, 'U3, U4, J2-J4', T, '', 0, 0, 'J2/J3/J4 opcionais na versao minima'),
+    ('Drone: placa', 'Barra macho 1x40', 1, 'U3, U4, J2-J4', T, '', 0, 0, 'BMI160, BMP280 e conectores'),
     ('Drone: placa', 'Fenolite 15x20 face simples (da 2 discos)', 1, 'placa', C,
      'MB3', 19.00, 1, 'placa + reserva'),
     ('Drone: placa', 'Ultrassom HC-SR04 (baixo + frente)', 2, 'J2', T, '', 0, 0, ''),
@@ -35,12 +35,9 @@ ITENS = [
     ('Drone: placa', 'Fio rigido encapado para os 14 jumpers', 1, 'jumpers', T, '', 0, 0, 'de cabo de rede'),
     ('Placa: fabricar', 'Papel transfer amarelo para placa (A4)', 2, 'transferencia', C,
      'Mercado Livre', 2.50, 2, '~R$ 2-3 a folha; couche/glossy serve com mais paciencia'),
-    ('Placa: fabricar', 'Percloreto de ferro em po, 250 g', 1, 'corrosao', C,
-     'Mercado Livre', 20.00, 1, '~; rende 500 ml, sobra para varias placas'),
-    ('Placa: fabricar', 'Caneta permanente para retoque', 1, 'trilha falhada', C,
-     'papelaria', 5.00, 1, '~; tipo retroprojetor'),
-    ('Placa: fabricar', 'Brocas 0,9 / 1,0 / 1,3 mm', 1, 'furos', C,
-     'AliExpress', 12.00, 1, '~; so se a escola/robotica nao tiver'),
+    ('Placa: fabricar', 'Percloreto de ferro em po, 250 g', 1, 'corrosao', T, '', 0, 0, 'ja tem'),
+    ('Placa: fabricar', 'Caneta permanente para retoque', 1, 'trilha falhada', T, '', 0, 0, 'ja tem'),
+    ('Placa: fabricar', 'Brocas 0,9 / 1,0 / 1,3 mm', 1, 'furos', T, '', 0, 0, 'tem na robotica'),
     ('Placa: fabricar', 'Micro retifica ou furadeira, ferro de passar, palha de aco, luvas, oculos, pote plastico', 1,
      '', T, '', 0, 0, 'escola / casa'),
     # ---------------------------------------------------------------- drone: voo
@@ -100,7 +97,7 @@ def main():
 
     def r(v):
         return f'R$ {v:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
-    md = ['# BOM total do drone VoaSul (versão mínima)', '',
+    md = ['# BOM total do drone VoaSul (custos)', '',
           'Drone com BMI160 + BMP280, 2 ultrassons e 2 IR (fluxo óptico opcional), pilotado pelo celular através da '
           'estação terra (ESP32-C3 na capinha, ESP-NOW até o drone; ver TERRA.md). Placa feita em casa por transferência térmica + percloreto (Fase 3 do PLANO_DE_MONTAGEM.md). "tem" vem das suas marcações na lista de compras. Preço da AliExpress de 10/11/2026 '
           '("a partir de", sem frete e imposto); "~" é estimativa. Planilha: `BOM_TOTAL.csv`.', '',
