@@ -1,6 +1,6 @@
 Qtd,Referencias,Valor,Descricao,Pegada,Montagem,Lado,LCSC,Observacao
-1,C1,1000uF 10V,"Capacitor eletrolitico 1000 uF 10-16 V, D8 mm, passo 3,5 mm",CP_Radial_D8.0mm_P3.50mm,THT,cima,,polaridade
-1,C2,470uF 10V,"Capacitor eletrolitico 470 uF 10-16 V, D6,3 mm, passo 2,5 mm",CP_Radial_D6.3mm_P2.50mm,THT,cima,,polaridade
+1,C1,1000uF 10V,"Capacitor eletrolitico 1000 uF 10-16 V, D8 mm, passo 3,5 mm",CP_Radial_D8.0mm_P3.50mm,THT,cima,,"polaridade: + no VBAT, faixa no lado preto (GND)"
+1,C2,470uF 10V,"Capacitor eletrolitico 470 uF 10-16 V, D6,3 mm, passo 2,5 mm",CP_Radial_D6.3mm_P2.50mm,THT,cima,,"polaridade: + no 5V, faixa no lado preto (GND)"
 4,C3 C4 C5 C6,100nF 0805,"Capacitor ceramico 100 nF 50 V X7R, 0805",C_0805_2012Metric,SMD,baixo,C49678,face de baixo
 4,D1 D2 D3 D4,SS34,"Diodo Schottky SS34 40 V 3 A, SMA",D_SMA,SMD,baixo,C8678,"face de baixo, faixa para fora"
 1,J1,LiPo 1S,Rabicho Molex 51005 macho com fio 24 AWG,Ilhas_bateria,THT,cima,,+ (vermelho) na ilha quadrada

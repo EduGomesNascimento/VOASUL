@@ -120,6 +120,23 @@ def desenhar(ax, b):
             else:
                 ax.text(x + dx / d * 2.4, y + dy / d * 2.4, n, fontsize=1.9, ha='center', va='center',
                         family='DejaVu Sans')
+    # + e - escritos dos dois lados dos eletroliticos, FORA do circulo: o recorte quadrado da
+    # serigrafia em volta da ilha do negativo (dentro da meia-lua preta) parece um 'pino 1'
+    for ref in ('C1', 'C2'):
+        fp = b.FindFootprintByReference(ref)
+        pads = {p.GetNumber(): loc(p.GetPosition()) for p in fp.Pads()}
+        cx, cy = (pads['1'][0] + pads['2'][0]) / 2, (pads['1'][1] + pads['2'][1]) / 2
+        ux, uy = pads['1'][0] - cx, pads['1'][1] - cy
+        n = math.hypot(ux, uy)
+        ux, uy = ux / n, uy / n
+        raio = 4.0 if ref == 'C1' else 3.15
+        ax.text(cx + ux * (raio + 1.3), cy + uy * (raio + 1.3), '+', fontsize=7, weight='bold',
+                ha='center', va='center', family='DejaVu Sans')
+        # o '-' vai na diagonal do lado preto (no eixo ele cruzaria a linha de um jumper e viraria '+')
+        c45 = math.sqrt(0.5)
+        vx, vy = -ux * c45 + uy * c45, -uy * c45 - ux * c45
+        ax.text(cx + vx * (raio + 1.2), cy + vy * (raio + 1.2), '\u2212', fontsize=7, weight='bold',
+                ha='center', va='center', family='DejaVu Sans')
     # anel em cada furo (pinos e jumpers): alinha a folha com os furos contra a luz
     for fp in b.GetFootprints():
         for p in fp.Pads():
