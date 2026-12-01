@@ -119,6 +119,8 @@ static void commsStep() {
     teleReady = false;
     platUnlock(shareMux);
     t.status = stateMsg;
+    t.reset = platResetMotivo();
+    t.resets = platResetVezes();
     rx.sendTelemetry(t);
   }
 }
@@ -130,6 +132,10 @@ static void flightInit() {
   // o drone armado, os pinos flutuam e as helices podem girar.
   motors.begin();
   motors.setEnabled(false);
+
+  if (*platResetMotivo())
+    Serial.printf("[RESET] o drone reiniciou sozinho: %s (%u vez(es) desde que ligou)\n",
+                  platResetMotivo(), (unsigned)platResetVezes());
 
   batt.begin();
   Serial.printf("[BAT] %.2f V\n", batt.voltage);

@@ -85,9 +85,9 @@ int formatTelemetry(char *buf, size_t size, const Telemetry &t) {
   // So o que a pagina mostra: cabe com folga num pacote ESP-NOW (250 bytes com o prefixo).
   const int n = snprintf(buf, size,
     "{\"r\":%.1f,\"p\":%.1f,\"y\":%.0f,\"alt\":%.2f,\"vz\":%.2f,\"vb\":%.2f,"
-    "\"armed\":%d,\"snr\":%d,\"fr\":%.2f,\"ir\":%d,\"hz\":%u,\"st\":\"%.48s\"}",
+    "\"armed\":%d,\"snr\":%d,\"fr\":%.2f,\"ir\":%d,\"hz\":%u,\"st\":\"%.48s\",\"rr\":\"%.20s\",\"rn\":%u}",
     fin(t.roll), fin(t.pitch), fin(t.yaw), fin(t.altitude), fin(t.verticalSpeed), fin(t.vbat),
     t.armed ? 1 : 0, t.usingSonar ? 1 : 0, fin(t.front), t.irOn ? ((t.irL ? 1 : 0) | (t.irR ? 2 : 0)) : -1,
-    (unsigned)t.loopHz, t.status ? t.status : "");
+    (unsigned)t.loopHz, t.status ? t.status : "", t.reset ? t.reset : "", (unsigned)t.resets);
   return (n > 0 && (size_t)n < size) ? n : -1;
 }

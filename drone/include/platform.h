@@ -90,6 +90,12 @@ void platLedWrite(bool on);
 
 // --------------------------------------------------------------- WiFi
 void platStartAP(const char *ssid, const char *pass);
+
+// Por que o chip reiniciou da ultima vez ("" = ligou normal ou reset pelo botao/USB) e quantas
+// vezes reiniciou sozinho desde que a bateria foi ligada. Queda de energia (brownout) derruba o
+// Wi-Fi do drone por ~4 s: e a causa mais comum de "conecta e desconecta".
+const char *platResetMotivo();
+uint16_t platResetVezes();
 String platApIP();
 
 // --------------------------------------------------------------- tempo

@@ -40,6 +40,7 @@
 #define MOTOR_TEST_MAX       MOTOR_MAX
 #define MOTOR_TEST_ALTO      0.30f
 #define MOTOR_TEST_ALTO_MS   3000
+#define MOTOR_TEST_RAMPA     1.5f   // subida maxima no teste (por segundo): 0->95% em ~0,6 s, sem pico de corrente
 #define MOTOR_TEST_TIMEOUT_MS 400   // sem pacote de teste por isso: para (igual ao failsafe)
 #define MOTOR_TEST_VBAT_MIN  3.0f   // abaixo disso (ja descontada a queda da carga) nao testa
 

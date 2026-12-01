@@ -135,6 +135,7 @@ let ws,alive=0;
 // sinc: ja chegou telemetria do DRONE depois de (re)conectar? Antes disso a pagina nao manda
 // nada: ela nao sabe se o drone esta armado, e "desarmar" por engano no ar derruba o drone.
 let sinc=false;
+let avisoRn=0;
 
 // ---- joysticks ----
 function pad(cv,vert,onMove){
@@ -371,6 +372,13 @@ function show(t){
   }
   if(t.st) msg(t.st);
   registraVoo(t);
+  // O drone reiniciou sozinho (queda de energia / travou): e isso que derruba a conexao.
+  if(t.rr && t.rn!==avisoRn){
+    avisoRn=t.rn;
+    $('dicat').innerHTML='<b>O drone REINICIOU sozinho: '+t.rr+'</b> ('+t.rn+'x desde que ligou). '+
+      (t.rr.indexOf('energia')>=0?'A bateria afundou: carregue, ligue direto no J1 (sem a placa do DANP) e confira o C2 junto do ESP32.':'Anote quando acontece e me avise.');
+    $('dica').classList.add('on');
+  }
   if(!sinc){
     // Primeira telemetria depois de conectar: adota o estado do drone. Se ele esta armado
     // (pousando sozinho depois da queda do sinal, ou a pagina foi recarregada no ar), segue

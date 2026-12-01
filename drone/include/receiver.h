@@ -45,6 +45,8 @@ struct Telemetry {
   float flowVf, flowVr;  // m/s (frente, direita)
   uint8_t flowSq;        // qualidade da imagem
   const char *status;
+  const char *reset;     // motivo do ultimo reinicio sozinho ("" = nenhum)
+  uint16_t resets;       // quantos reinicios sozinhos desde que ligou
 };
 
 class Receiver {

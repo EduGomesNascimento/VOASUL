@@ -915,15 +915,16 @@ std::vector<Cenario> cenarios() {
       static bool f1 = false, f2 = false, f3 = false, f4 = false;
       if (t > 5.3 && t < 6.9 && !um(0, 0.10) && !f1) { f1 = true; falha("FR nao girou sozinho a 10%"); }
       if (t > 7.45 && t < 7.9 && !um(-1, 0) && !f2) { f2 = true; falha("motor nao parou 0,4 s depois de soltar o botao"); }
-      if (t > 8.3 && t < 8.9 && !um(2, 0.90) && !f3) { f3 = true; falha("RL nao foi a 90% (forca total)"); }
+      if (t > 8.7 && t < 8.95 && !um(2, 0.90) && !f3) { f3 = true; falha("RL nao foi a 90% (forca total)"); }
       auto todos = [](double duty) {
         for (int i = 0; i < 4; i++) if (std::fabs(W.dutyMotor(i) - duty) > 0.012) return false;
         return true;
       };
-      static bool f5 = false, f6 = false, f7 = false;
-      if (t > 13.3 && t < 15.9 && !todos(0.50) && !f5) { f5 = true; falha("os 4 motores nao giraram juntos a 50%"); }
+      static bool f5 = false, f6 = false, f7 = false, f8 = false;
+      if (t > 13.05 && t < 13.12 && W.dutyMotor(0) > 0.2 && !f8) { f8 = true; falha("teste sem rampa: pulou direto para a potencia"); }
+      if (t > 13.5 && t < 15.9 && !todos(0.50) && !f5) { f5 = true; falha("os 4 motores nao giraram juntos a 50%"); }
       if (t > 16.2 && t < 17.4 && !todos(0.0) && !f6) { f6 = true; falha("potencia alta passou de 3 s seguidos"); }
-      if (t > 18.25 && t < 18.55 && !todos(0.50) && !f7) { f7 = true; falha("nao voltou a girar depois de soltar e apertar"); }
+      if (t > 18.4 && t < 18.58 && !todos(0.50) && !f7) { f7 = true; falha("nao voltou a girar depois de soltar e apertar"); }
       if (t > 10.55 && t < 10.85 && W.fw != FW_ARMADO && !f4) { f4 = true; falha("pacote de teste desarmou o drone armado"); }
     }, [] {
       exige(tTransicao("subindo") > 9.4, "nao armou depois do teste");

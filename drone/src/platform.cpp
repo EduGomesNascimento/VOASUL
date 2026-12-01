@@ -7,6 +7,8 @@
 #endif
 #if PLATFORM_ESP32
   #include <esp_wifi.h>
+  #include <esp_system.h>
+  #include <esp_attr.h>
 #endif
 
 // ---------------------------------------------------------------- PWM
@@ -167,3 +169,32 @@ String platApIP() {
   return String("0.0.0.0");
 #endif
 }
+
+// ---------------------------------------------------------------- motivo do ultimo reset
+
+#if PLATFORM_ESP32
+// Memoria RTC que sobrevive a reset (mas nao a tirar a bateria): conta os reinicios sozinhos.
+RTC_NOINIT_ATTR static uint32_t gRstMarca;
+RTC_NOINIT_ATTR static uint32_t gRstVezes;
+static const char *gRstMotivo = nullptr;
+
+static void leReset() {
+  if (gRstMotivo) return;
+  const esp_reset_reason_t r = esp_reset_reason();
+  if (r == ESP_RST_POWERON || gRstMarca != 0x5EC0FFEEu) { gRstMarca = 0x5EC0FFEEu; gRstVezes = 0; }
+  switch (r) {
+    case ESP_RST_BROWNOUT: gRstMotivo = "queda de energia"; break;
+    case ESP_RST_PANIC:    gRstMotivo = "travou (erro)"; break;
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:      gRstMotivo = "travou (watchdog)"; break;
+    default:               gRstMotivo = ""; break;
+  }
+  if (*gRstMotivo && gRstVezes < 65535) gRstVezes++;
+}
+const char *platResetMotivo() { leReset(); return gRstMotivo; }
+uint16_t platResetVezes() { leReset(); return (uint16_t)gRstVezes; }
+#else
+const char *platResetMotivo() { return ""; }
+uint16_t platResetVezes() { return 0; }
+#endif

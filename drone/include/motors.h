@@ -31,6 +31,7 @@ private:
   bool _spoolOn = false;             // rampa de partida em andamento
   uint32_t _spoolMs = 0;             // instante em que ela comecou
   float _thrPrev = 0.0f;             // throttle comum do ciclo anterior
+  uint32_t _testeMs = 0;             // ultima chamada de testa() (rampa)
   float spoolCeil(uint8_t idx) const;
   void write(uint8_t idx, float value);
 };

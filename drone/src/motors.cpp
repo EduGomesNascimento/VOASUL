@@ -70,8 +70,16 @@ void Motors::testa(uint8_t idx, float duty) {
   _enabled = false;                  // mix() continua bloqueado
   _spoolOn = false;
   duty = constrain(duty, 0.0f, MOTOR_TEST_MAX);
+  // Rampa de subida: os 4 motores partindo juntos de 0 a 95% num instante puxam um pico de
+  // corrente que afunda a bateria e reinicia o ESP32 (o Wi-Fi do drone cai junto). Descer e
+  // na hora. stop() zera out[], entao cada aperto novo comeca a rampa do zero.
+  const uint32_t agora = millis();
+  float dt = (agora - _testeMs) * 0.001f;
+  if (_testeMs == 0 || dt > 0.1f || dt <= 0.0f) dt = 1.0f / LOOP_HZ;
+  _testeMs = agora;
   for (uint8_t i = 0; i < 4; i++) {
-    out[i] = (i == idx || idx == 4) ? duty : 0.0f;
+    const float alvo = (i == idx || idx == 4) ? duty : 0.0f;
+    out[i] = alvo > out[i] ? fminf(alvo, out[i] + MOTOR_TEST_RAMPA * dt) : alvo;
     write(i, out[i]);
   }
 }
