@@ -51,6 +51,7 @@ echo   [3] Apagar a memoria do drone   - ESP32
 echo   [4] Apagar a memoria da terra   - ESP32-C3
 echo   [5] Ver as portas USB/COM
 echo   [6] Instalar o driver USB da placa - CP2102 / CP210x
+echo   [7] Ver as mensagens do ESP - monitor serial
 echo   [0] Sair
 echo.
 set "OPC="
@@ -61,6 +62,7 @@ if "%OPC%"=="3" goto apaga_drone
 if "%OPC%"=="4" goto apaga_terra
 if "%OPC%"=="5" goto portas
 if "%OPC%"=="6" goto driver
+if "%OPC%"=="7" goto monitor
 if "%OPC%"=="0" goto fim
 goto menu
 
@@ -158,6 +160,23 @@ echo  CP210x ou CH340 = sua placa. Se nao aparece nada com a placa ligada:
 echo    - troque o cabo; muitos so carregam.
 echo    - CP2102 / CP210x: a opcao 6 baixa e instala o driver.
 echo    - CH340: driver em wch-ic.com - procure CH341SER.
+goto volta
+
+:monitor
+echo.
+echo  Mostra o que o ESP escreve pelo USB: rede criada, drone achado, erros.
+echo  Feche o GRAVAR antes de usar o monitor de outro programa. Para sair: Ctrl+C.
+call :pede_porta
+set "MP=%PORTA%"
+if not defined MP for /f "delims=" %%P in ('powershell -NoProfile -Command "[System.IO.Ports.SerialPort]::GetPortNames() | Sort-Object | Select-Object -Last 1"') do set "MP=%%P"
+if not defined MP goto monitor_sem
+echo.
+echo  Lendo %MP% a 115200. Aperte o botao RESET/EN da placa para ver o boot.
+echo.
+powershell -NoProfile -Command "$p = New-Object System.IO.Ports.SerialPort '%MP%',115200; $p.DtrEnable = $false; $p.RtsEnable = $false; $p.ReadTimeout = 500; try { $p.Open() } catch { Write-Host ' [ERRO] Nao abriu a porta:' $_.Exception.Message; exit 1 }; while ($true) { try { Write-Host $p.ReadLine() } catch [System.TimeoutException] { } }"
+goto volta
+:monitor_sem
+echo  [ERRO] Nenhuma porta COM. Ligue a placa no USB ou instale o driver - opcao 6.
 goto volta
 
 :driver

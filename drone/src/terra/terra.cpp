@@ -23,6 +23,10 @@
 #include "webui.h"
 #include "icone.h"
 
+#ifndef TERRA_TX_POWER
+#define TERRA_TX_POWER WIFI_POWER_8_5dBm
+#endif
+
 #define TERRA_SSID   "VOASUL-TERRA"
 #define TERRA_PASS   WIFI_AP_PASS
 #define PIN_LED      8              // LED azul do C3 Super Mini (acende com LOW)
@@ -142,7 +146,10 @@ void setup() {
 
   WiFi.mode(WIFI_AP_STA);
   WiFi.softAP(TERRA_SSID, TERRA_PASS, WIFI_CHANNEL);
-  WiFi.setTxPower(WIFI_POWER_19_5dBm);
+  // ESP32-C3 Super Mini: a antena da placa e mal casada e, em potencia alta (19,5 dBm), o celular
+  // ve a rede mas nao conecta ou nao recebe resposta. Em 8,5 dBm funciona e ainda alcanca o drone
+  // a dezenas de metros. Placa com antena externa (Super Mini Plus): pode subir em TERRA_TX_POWER.
+  WiFi.setTxPower(TERRA_TX_POWER);
   WiFi.setSleep(false);
   esp_wifi_set_channel(WIFI_CHANNEL, WIFI_SECOND_CHAN_NONE);
 
