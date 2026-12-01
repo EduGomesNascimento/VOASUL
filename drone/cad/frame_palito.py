@@ -95,9 +95,12 @@ def titulo(c, s, sub=None):
     c.line(36, H - 70, W - 36, H - 70)
 
 
+TOTAL_PAGINAS = 6
+
+
 def rodape(c, n):
     txt(c, 36, 20, 'Drone VoaSul VS-1 - frame de palito (gerado por cad/frame_palito.py)', 7, 'S', CINZA)
-    txt(c, W - 36, 20, f'{n} / 5', 8, 'SB', CINZA, 'r')
+    txt(c, W - 36, 20, f'{n} / {TOTAL_PAGINAS}', 8, 'SB', CINZA, 'r')
 
 
 # ---------------------------------------------------------------- desenho em planta
@@ -281,6 +284,162 @@ def pagina_onde_fica(c):
     rodape(c, 1)
 
 
+# ---------------------------------------------------------------- pagina dos sensores
+SENSORES = [
+    dict(nome='SONAR DE BAIXO', cor=HexColor('#1f6fd1'), olha='olha para o CHÃO',
+         onde='Embaixo da travessa de TRÁS (a 5 cm do centro, para trás), no meio da largura.',
+         prende='Cola quente: a plaquinha azul encostada por baixo da travessa, os 2 "olhos" virados para o chão.',
+         fios='Vcc J2-6 · Gnd J2-1 · Trig J2-3 · Echo J2-2',
+         dica='Nada pode ficar na frente dos olhos: nem bateria, nem fio pendurado, nem pé.',
+         topo=(0, -52, 45, 20), lado='baixo'),
+    dict(nome='SONAR DA FRENTE', cor=HexColor('#e67e22'), olha='olha para a FRENTE (nariz)',
+         onde='Na frente da travessa da FRENTE (a 5 cm do centro, para a frente), no meio da largura.',
+         prende='Cola quente: plaquinha em pé, colada na face da frente da travessa, olhos para o nariz.',
+         fios='Vcc VOUT+ do MT3608 · Gnd J3-4 (ou VOUT-) · Trig J2-5 · Echo J2-4',
+         dica='Fica ABAIXO da placa: a placa não pode tapar os olhos. Reto, sem inclinar para cima ou para baixo.',
+         topo=(0, 57, 45, 8), lado='frente'),
+    dict(nome='GIROSCÓPIO BMI160 e BARÔMETRO BMP280', cor=HexColor('#8e44ad'), olha='já vêm soldados na placa',
+         onde='JÁ ESTÃO NA PLACA, soldados embaixo do ESP32. Não precisa fazer nada.',
+         prende='Só confira: a placa vai com o MT3608 para a FRENTE e o ESP32 bem no centro do X.',
+         fios='Já ligados pelas trilhas (BMI160 no IO16/IO18, BMP280 no IO21/IO22).',
+         dica='Por isso a placa tem de ficar no CENTRO e reta: o giroscópio mede a inclinação do drone todo.',
+         topo=None, lado='placa'),
+    dict(nome='IR ESQUERDO e DIREITO (FC-51)', cor=HexColor('#7f8c8d'), olha='olhariam para os LADOS',
+         onde='DESLIGADOS no firmware por enquanto: não monte. Quando tiver os FC-51: um de cada lado, no meio.',
+         prende='Cola quente embaixo da beira da placa (esquerda e direita), LEDs para fora. Fita isolante antes da cola.',
+         fios='Ver ligacao_sensores.pdf (IR esquerdo no J3, IR direito no J3 + J4).',
+         dica='O sensor de domo branco (PIR) não serve. Com os FC-51, troque TEM_IR para 1 e grave de novo.',
+         topo=None, lado='ir'),
+]
+
+
+def mini_topo(c, cx, cy, k, destaque):
+    """Vista de cima pequena: o frame em cinza e so o sensor em cor."""
+    pl = Planta(c, cx, cy, k)
+    cinza1, cinza2 = HexColor('#d5d5d5'), HexColor('#b0b0b0')
+    pl.retangulo_girado(0, 0, VIGA, PAL_L, -45, cinza1, cinza2, 0.5)
+    pl.retangulo_girado(0, 0, VIGA, PAL_L, 45, cinza1, cinza2, 0.5)
+    pl.retangulo_girado(0, -50, 112, PAL_L, 0, cinza1, cinza2, 0.5)
+    pl.retangulo_girado(0, 50, 112, PAL_L, 0, cinza1, cinza2, 0.5)
+    for _, sx, sy, _, _ in MOTORES:
+        pl.circulo(sx * R_MOTOR * c45, sy * R_MOTOR * c45, 5, cinza2, cinza1, 0.6)
+    pl.retangulo_girado(0, 0, PLACA_LADO, PLACA_LADO, 0, Color(0.85, 0.83, 0.65, alpha=0.5), cinza2, 0.6)
+    pl.retangulo_girado(0, 1, 55, 28, 0, Color(0.3, 0.3, 0.3, alpha=0.35), cinza2, 0.5)
+    pl.retangulo_girado(0, 33, 36, 12, 0, Color(0.3, 0.3, 0.5, alpha=0.35), cinza2, 0.5)
+    cor = destaque['cor']
+    if destaque['lado'] in ('baixo', 'frente'):
+        x, y, w_, h_ = destaque['topo']
+        pl.retangulo_girado(x, y, w_, h_, 0, cor, black, 1.0, (3, 2) if destaque['lado'] == 'baixo' else None)
+        for xx in (-11, 11):
+            pl.circulo(xx, y + (5 if destaque['lado'] == 'frente' else 0), 6 if destaque['lado'] == 'frente' else 7,
+                       black, HexColor('#dddddd'), 0.8)
+    elif destaque['lado'] == 'placa':
+        pl.retangulo_girado(7.5, -3, 13, 18, 0, cor, black, 1.0)
+        pl.retangulo_girado(-12.5, -3, 11.5, 15, 0, HexColor('#b07cc6'), black, 1.0)
+    else:
+        for sx in (-1, 1):
+            pl.retangulo_girado(sx * 52, 0, 8, 32, 0, cor, black, 1.0, (3, 2))
+            x0, y0 = pl.p(sx * 58, 0)
+            seta_simples(c, x0, y0, x0 + sx * 16, y0, cor)
+    # frente (ao lado do desenho, para nao bater no titulo da faixa)
+    x0, y0 = pl.p(-84, -14)
+    seta_simples(c, x0, y0, x0, y0 + 26, VERDE)
+    txt(c, x0, y0 - 9, 'FRENTE', 6.5, 'SB', VERDE, 'c')
+
+
+def seta_simples(c, x0, y0, x1, y1, cor, lw=2.2):
+    c.setStrokeColor(cor)
+    c.setFillColor(cor)
+    c.setLineWidth(lw)
+    c.line(x0, y0, x1, y1)
+    a = math.atan2(y1 - y0, x1 - x0)
+    pth = c.beginPath()
+    pth.moveTo(x1 + 2 * math.cos(a), y1 + 2 * math.sin(a))
+    pth.lineTo(x1 - 7 * math.cos(a - 0.45), y1 - 7 * math.sin(a - 0.45))
+    pth.lineTo(x1 - 7 * math.cos(a + 0.45), y1 - 7 * math.sin(a + 0.45))
+    pth.close()
+    c.drawPath(pth, stroke=0, fill=1)
+
+
+def mini_lado(c, x0, y0, k, destaque):
+    """Vista de lado pequena (tras a esquerda, frente a direita) com o sensor e para onde ele olha."""
+    def P(x, z):
+        return x0 + (x + 95) * k, y0 + z * k
+    cinza1, cinza2 = HexColor('#d5d5d5'), HexColor('#a8a8a8')
+    def ret(xa, xb, za, zb, fill, stroke=cinza2, lw=0.5, dash=None):
+        c.setFillColor(fill)
+        c.setStrokeColor(stroke)
+        c.setLineWidth(lw)
+        if dash:
+            c.setDash(*dash)
+        (ax, ay), (bx, by) = P(xa, za), P(xb, zb)
+        c.rect(ax, ay, bx - ax, by - ay, stroke=1, fill=1)
+        c.setDash()
+    c.setStrokeColor(HexColor('#888888'))
+    c.setLineWidth(1)
+    c.line(*P(-95, 0), *P(95, 0))
+    for sx in (-1, 1):
+        ret(sx * 60 - 2, sx * 60 + 2, 0, 57, cinza1)
+        ret(sx * 65 - 5, sx * 65 + 5, 40, 60, cinza1)
+    ret(-61.5, 61.5, 35, 43, cinza1)
+    ret(-50, 50, 49, 50.6, HexColor('#e2dfb8'))
+    ret(-27, 27, 50.6, 66, HexColor('#c8c8c8'))
+    ret(-20, 20, 27, 35, HexColor('#efc9c4'))
+    ret(-60, -40, 33, 35, cinza1)
+    ret(40, 60, 33, 35, cinza1)
+    txt(c, P(-80, 0)[0], P(0, 0)[1] - 9, 'trás', 6.5, 'S', CINZA, 'c')
+    txt(c, P(80, 0)[0], P(0, 0)[1] - 9, 'frente', 6.5, 'SB', VERDE, 'c')
+    cor = destaque['cor']
+    lado = destaque['lado']
+    if lado == 'baixo':
+        ret(-61, -39, 19, 33, cor, black, 1.0)
+        c.setFillColor(Color(cor.red, cor.green, cor.blue, alpha=0.18))
+        pth = c.beginPath()
+        pth.moveTo(*P(-55, 19)); pth.lineTo(*P(-64, 0)); pth.lineTo(*P(-36, 0)); pth.lineTo(*P(-45, 19)); pth.close()
+        c.drawPath(pth, stroke=0, fill=1)
+        seta_simples(c, P(-50, 18)[0], P(-50, 18)[1], P(-50, 4)[0], P(-50, 4)[1], cor)
+    elif lado == 'frente':
+        ret(52, 58, 15, 35, cor, black, 1.0)
+        c.setFillColor(Color(cor.red, cor.green, cor.blue, alpha=0.18))
+        pth = c.beginPath()
+        pth.moveTo(*P(58, 30)); pth.lineTo(*P(95, 40)); pth.lineTo(*P(95, 10)); pth.lineTo(*P(58, 20)); pth.close()
+        c.drawPath(pth, stroke=0, fill=1)
+        seta_simples(c, P(59, 25)[0], P(59, 25)[1], P(85, 25)[0], P(85, 25)[1], cor)
+    elif lado == 'placa':
+        ret(-12, 12, 50.6, 54, cor, black, 1.0)
+        txt(c, P(0, 70)[0], P(0, 70)[1], 'embaixo do ESP32', 6.5, 'SB', cor, 'c')
+    else:
+        txt(c, P(0, 20)[0], P(0, 20)[1], '(nos lados: ver a vista de cima)', 6.5, 'S', CINZA, 'c')
+
+
+def pagina_sensores(c):
+    titulo(c, 'Onde fica cada sensor', 'Cinza = o drone. Em cor = o sensor. A seta mostra para onde ele "olha".')
+    y = H - 82
+    alt = 172
+    for i, sen in enumerate(SENSORES):
+        topo = y - alt
+        cor = sen['cor']
+        c.setStrokeColor(cor)
+        c.setLineWidth(1.6)
+        c.roundRect(30, topo + 4, W - 60, alt - 8, 6, stroke=1, fill=0)
+        c.setFillColor(cor)
+        c.roundRect(30, y - 26, W - 60, 22, 6, stroke=0, fill=1)
+        c.rect(30, y - 26, W - 60, 10, stroke=0, fill=1)
+        txt(c, 42, y - 19, f'{i + 1}.  {sen["nome"]}', 11.5, 'SB', white)
+        txt(c, W - 42, y - 19, sen['olha'], 10, 'SB', white, 'r')
+        mini_topo(c, 100, topo + 80, 0.27, sen)
+        txt(c, 100, topo + 11, 'vista de cima', 7, 'S', CINZA, 'c')
+        mini_lado(c, 168, topo + 42, 0.74, sen)
+        txt(c, 168 + 95 * 0.74, topo + 11, 'vista de lado', 7, 'S', CINZA, 'c')
+        xt, lt = 332, W - 332 - 40
+        yy = y - 44
+        for rot, campo in (('Onde', 'onde'), ('Como prender', 'prende'), ('Fios', 'fios'), ('Atenção', 'dica')):
+            txt(c, xt, yy, rot, 8.2, 'SB', cor)
+            yy = paragrafo(c, xt, yy - 10, sen[campo], lt, 8.2, entre=10) - 4
+        y -= alt + 2
+    rodape(c, 2)
+
+
 def pagina_lado(c):
     titulo(c, 'Vista de lado: as alturas', 'Do chão para cima, em mm. É isso que garante hélice livre e sonar no lugar.')
     x0, y0 = 36, 560
@@ -358,7 +517,7 @@ def pagina_lado(c):
         'Espuma (fita dupla face grossa) entre as vigas e a placa: segura e amortece a vibração que chega no BMI160.',
     ]:
         y = paragrafo(c, 36, y, s, W - 72, 9, marca='-') - 3
-    rodape(c, 2)
+    rodape(c, 3)
 
 
 def pagina_material(c):
@@ -428,21 +587,21 @@ def pagina_material(c):
         ('Fixação', '8 abraçadeiras de nylon finas (2,5 mm) para os motores; velcro para a bateria; fita dupla face '
                     'de espuma grossa (3 mm) para os calços da placa.'),
         ('Ferramentas', 'Estilete ou serrinha, lixa 120, régua de aço, esquadro (ou a quina de um livro), '
-                        'prendedores de roupa para segurar enquanto seca, impressão do gabarito (página 5) a 100%.'),
+                        'prendedores de roupa para segurar enquanto seca, impressão do gabarito (página 6) a 100%.'),
         ('Hélices', '75 mm, furo de 1 mm: 2 CW + 2 CCW. CW nos motores que giram horário, CCW nos anti-horário.'),
     ]:
         y = paragrafo(c, 36, y, s, W - 72, 9, marca=m) - 4
-    rodape(c, 3)
+    rodape(c, 4)
 
 
 def pagina_passos(c):
     titulo(c, 'Passo a passo', 'Faça na ordem. Espere a cola secar entre os passos 2, 3 e 4.')
     y = H - 96
     passos = [
-        ('Imprima o gabarito', 'Página 5, em 100% (sem "ajustar à página"). Meça a régua de 100 mm. Cole o papel na mesa '
+        ('Imprima o gabarito', 'Página 6, em 100% (sem "ajustar à página"). Meça a régua de 100 mm. Cole o papel na mesa '
          'com fita e ponha um plástico (saco de mercado) por cima, para a cola não grudar.'),
         ('Faça as 2 vigas', 'Corte 4 pedaços de 60 mm. Para cada viga: palito inteiro + pedaço de 60 em cima, pedaço de '
-         '60 + palito inteiro embaixo (página 3). Cole, alinhe com a régua e deixe secar prensada.'),
+         '60 + palito inteiro embaixo (página 4). Cole, alinhe com a régua e deixe secar prensada.'),
         ('Monte o X', 'Viga de BAIXO na diagonal FL-RR do gabarito, viga de CIMA na diagonal FR-RL, cruzando no centro. '
          'Confira 90° com o esquadro e que as 4 pontas caem nas marcas de 87 mm. Cole o cruzamento com bastante cola.'),
         ('Postes (motor + pé)', 'Cole 2 pedaços de 57 mm um no outro (4 postes). Cada poste fica EM PÉ na ponta de uma '
@@ -475,7 +634,7 @@ def pagina_passos(c):
     paragrafo(c, 48, y - 16, 'Hélice só depois de testar os motores sem ela (fase 6 do plano de montagem). Primeiro '
               'voo amarrado (fase 9). Se o drone ficar acima de 135 g, fale comigo antes de voar.', W - 96, 9.2,
               font='SB', cor=VERM)
-    rodape(c, 4)
+    rodape(c, 5)
 
 
 def pagina_gabarito(c):
@@ -529,7 +688,7 @@ def pagina_gabarito(c):
         h = 8 if i % 5 == 0 else 5
         c.line(rx + i * 10 * MM, ry, rx + i * 10 * MM, ry + h)
     txt(c, W / 2, ry - 12, 'RÉGUA: tem de medir 100 mm. Se não medir, a impressão está fora de escala.', 8, 'SB', black, 'c')
-    rodape(c, 5)
+    rodape(c, 6)
 
 
 def main():
@@ -537,7 +696,7 @@ def main():
     c = canvas.Canvas(SAIDA, pagesize=A4)
     c.setTitle('VS-1 - frame de palito de picole')
     c.setAuthor('VoaSul')
-    for f in (pagina_onde_fica, pagina_lado, pagina_material, pagina_passos, pagina_gabarito):
+    for f in (pagina_onde_fica, pagina_sensores, pagina_lado, pagina_material, pagina_passos, pagina_gabarito):
         f(c)
         c.showPage()
     c.save()
