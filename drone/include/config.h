@@ -51,8 +51,11 @@
 // o VSYS e o PICO de cada pulso. O rotor so deixa de travar quando ganha
 // rotacao e gera contra-fem. Dai a rampa: da tempo de cada motor pegar
 // rotacao, e a corrente cai sozinha.
-#define MOTOR_SPOOL_MS       600  // 0 -> MOTOR_IDLE ao armar
-#define MOTOR_SPOOL_STAGGER  60   // defasagem entre os 4 (ms), espalha o pico
+// Um motor de cada vez: cada um sobe em MOTOR_SPOOL_MS e o seguinte so larga quando o anterior
+// ja girou. So um rotor travado por vez: o pico ao armar cai para 1/4 (antes os quatro se
+// sobrepunham e a bateria fraca afundava a ponto de reiniciar o ESP32). Armar leva ~2 s.
+#define MOTOR_SPOOL_MS       500  // 0 -> MOTOR_IDLE ao armar, por motor
+#define MOTOR_SPOOL_STAGGER  500  // defasagem entre os 4 (ms) = um de cada vez
 
 // Teto de subida do throttle COMUM, em fracao por segundo. 4,0 = do zero ao
 // maximo em 250 ms. Vale so para o valor medio dos quatro motores; o
