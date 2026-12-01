@@ -1340,7 +1340,8 @@ def protocolo(c):
               '+ rota + S<sequência>: + texto, ex. VS2:NS1234:C,0,0,0,0.54,3. Manda pela rota principal, 1 em 5 '
               'também pela outra (medição); falhou ou entregando menos de 80%: pelas duas. Quem recebe descarta '
               'cópia e pacote atrasado pela sequência. O drone manda VH2:<endereço STA> 1 vez por segundo para '
-              'abrir a rota L. Terra e drone precisam da mesma versão (VS2).', W - ML - MR, 8.2) - 6
+              'abrir a rota L. Sem comando do celular, a terra manda P (presença) 10 vezes por segundo e o drone '
+              'responde com telemetria. Terra e drone precisam da mesma versão (VS2).', W - ML - MR, 8.2) - 6
     maquina(c, ML, y, 'COMANDO DE VOO (50 por segundo)', 9.4, 'TipoN')
     maquina(c, ML + 8, y - 15, 'C,roll,pitch,yaw,throttle,flags        ex.: C,0.000,-0.120,0.000,0.540,3', 9.0, 'Tipo')
     yb = tabela(c, ML + 8, y - 24, [('Campo', 80), ('Faixa', 70), ('Significado', 230)], [

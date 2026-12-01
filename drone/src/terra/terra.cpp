@@ -126,11 +126,11 @@ static bool addPeer(const uint8_t *mac, uint8_t rota) {
   return ok;
 }
 
-// Comando do celular -> drone. Antes de conhecer o drone vai em broadcast pela rota normal;
-// depois, direto (o radio confirma a entrega e repete se perder), pela(s) rota(s) que o
-// Rotas escolher. Mesma sequencia nas duas: o drone usa a primeira que chegar.
-static void onWsText(const char *line) {
-  if ((line[0] != 'C' && line[0] != 'M') || line[1] != ',') return;   // comando ou teste de motor
+// Texto -> drone. Antes de conhecer o drone vai em broadcast pela rota normal; depois, direto
+// (o radio confirma a entrega e repete se perder), pela(s) rota(s) que o Rotas escolher.
+// Mesma sequencia nas duas: o drone usa a primeira que chegar.
+static uint32_t ultimoEnvio = 0;
+static void enviaDrone(const char *texto) {
   uint8_t mac[ROTAS][6];
   bool conhecido[ROTAS];
   portENTER_CRITICAL(&mux);
@@ -143,10 +143,17 @@ static void onWsText(const char *line) {
     if (!(m & (1u << r))) continue;
     if (r == ROTA_LONGA && !conhecido[r]) continue;
     char buf[110];
-    const int n = snprintf(buf, sizeof(buf), RADIO_ID "%cS%u:%s", r ? 'L' : 'N', (unsigned)seq, line);
+    const int n = snprintf(buf, sizeof(buf), RADIO_ID "%cS%u:%s", r ? 'L' : 'N', (unsigned)seq, texto);
     if (n <= 0 || n >= (int)sizeof(buf)) return;
     esp_now_send(conhecido[r] ? mac[r] : BROADCAST, (const uint8_t *)buf, n);
   }
+  ultimoEnvio = millis();
+}
+
+// Comando do celular -> drone
+static void onWsText(const char *line) {
+  if ((line[0] != 'C' && line[0] != 'M') || line[1] != ',') return;   // comando ou teste de motor
+  enviaDrone(line);
   cmds++;
 }
 
@@ -269,6 +276,10 @@ void loop() {
     teles++;
     if (wsServer.clientCount()) wsServer.broadcast(json);
   }
+
+  // Sem comando do celular (pagina fechada, ou esperando a 1a telemetria para comecar):
+  // "P" de presenca a 10 Hz, para o drone mandar a telemetria. O drone nao trata P como comando.
+  if (millis() - ultimoEnvio >= 100) enviaDrone("P");
 
   const bool droneOk = ultimaTele && millis() - ultimaTele < 1000;
   static uint32_t status = 0;

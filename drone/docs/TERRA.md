@@ -73,6 +73,7 @@ para a internet antes de tocar nele. A página só aceita voltar para `https://v
 | Rotas | **duas ao mesmo tempo**: N = ESP-NOW normal (1 Mbps, interface AP) e L = ESP-NOW **Long Range** (250 kbps, interface STA, alcança bem mais). Lógica em `include/rotas.h` |
 | Quadro | prefixo + rota + `S<sequência>:` + texto. Comando: `VS2:NS1234:C,roll,pitch,yaw,throttle,flags` (50/s). Telemetria: `VT2:LS88:{json}` (10/s, até 250 bytes) |
 | Escolha | manda pela rota principal; 1 em cada 5 também pela outra (para medir); se o último falhou, a rota emudeceu ou entrega menos de 80%, vai pelas duas. A longa vira principal quando a normal cai abaixo de 60% e a longa está 20 pontos melhor (ou a normal emudece); volta para a normal quando ela passa de 85% |
+| Presença | sem comando do celular (página fechada ou esperando a 1ª telemetria), a terra manda `P` 10 vezes por segundo; o drone responde com telemetria e não trata `P` como comando |
 | Sequência | quem recebe descarta cópia (a mesma sequência pela outra rota) e pacote atrasado: um "armar" velho nunca chega depois de um "desarmar" |
 | Endereço | antes de ouvir o drone, a terra manda em broadcast pela rota normal; depois, direto (o rádio confirma e repete). O drone manda `VH2:<MAC da STA>` 1 vez por segundo para a terra abrir a rota longa |
 | Versão | terra e drone precisam estar gravados com a mesma versão (`VS2`). Desligar a rota longa: `RADIO_LONGO_ALCANCE 0` em `include/config.h` |

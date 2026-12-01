@@ -36,6 +36,7 @@ static Rotas         gRotas;                   // por onde mandar a telemetria (
 static Sequencia     gSeqCmd;                  // descarta comando repetido/atrasado (sob gRadioMux)
 static uint16_t      gSeqTele = 0;
 static uint8_t       gMinhaStaMac[6];
+static volatile uint32_t gTerraOuvidaMs = 0;   // ultimo quadro valido da terra (comando OU presenca)
 
 static void radioRecebe(const uint8_t *mac, const uint8_t *data, int len) {
   const int n = (int)strlen(RADIO_ID);
@@ -52,6 +53,11 @@ static void radioRecebe(const uint8_t *mac, const uint8_t *data, int len) {
   gRotas.rx(rota, agora);                      // a rota esta viva mesmo se o pacote for copia
   memcpy(gTerraMac[rota], mac, 6);
   gTerraVista[rota] = true;
+  gTerraOuvidaMs = agora ? agora : 1;
+  // "P" = presenca da terra (10 por segundo, mesmo sem comando): so faz o drone responder com
+  // telemetria. Sem isso a pagina (que espera a telemetria para comecar a mandar) e o drone
+  // (que esperava comando para mandar telemetria) ficavam um esperando o outro.
+  if (texto[0] == 'P' && texto[1] == '\0') { platUnlock(gRadioMux); return; }
   // Copia que chegou pela outra rota, ou pacote velho chegando depois de um novo: fora.
   // (um "armar" atrasado depois de um "desarmar" seria uma borda de subida falsa)
   if (gSeqCmd.aceita(seq, agora)) {
@@ -251,7 +257,13 @@ void Receiver::sendTelemetry(const Telemetry &t) {
   const uint32_t now = millis();
   if (now - _lastTeleMs < 100) return;   // 10 Hz basta e nao rouba CPU
   _lastTeleMs = now;
-  const bool terra = radioActive();
+#if PLATFORM_ESP32
+  // terra por perto (mandando comando ou so presenca): manda a telemetria para ela
+  const uint32_t ouvida = gTerraOuvidaMs;
+  const bool terra = radioActive() || (ouvida && now - ouvida < 1000);
+#else
+  const bool terra = false;
+#endif
   if (gWs.clientCount() == 0 && !terra) return;
 
   char buf[230];
