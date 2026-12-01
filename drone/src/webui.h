@@ -12,14 +12,23 @@ static const char WEBUI_HTML[] = R"HTML(<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>VoaSul VS-1 - controle</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VoaSul">
+<meta name="theme-color" content="#0d1117">
+<link rel="apple-touch-icon" href="/icone.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <style>
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html{background:#0d1117}
 body{margin:0;background:#0d1117;color:#c9d1d9;font:14px/1.4 system-ui,sans-serif;
-     height:100dvh;display:flex;flex-direction:column;overflow:hidden;touch-action:none}
+     height:100dvh;display:flex;flex-direction:column;overflow:hidden;touch-action:none;overscroll-behavior:none;
+     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#161b22;flex-wrap:wrap}
 #link{width:10px;height:10px;border-radius:50%;background:#f85149;flex:none}
 #link.on{background:#3fb950}
-button{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;
+button{touch-action:manipulation;background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;
        padding:7px 12px;font-size:13px;font-weight:600}
 button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
 #arm{margin-left:auto}
@@ -34,6 +43,16 @@ button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
 .pad{flex:1;position:relative;touch-action:none}
 .pad canvas{width:100%;height:100%;display:block}
 #msg{padding:4px 12px;font-size:12px;color:#8b949e;min-height:22px}
+#dica{display:none;align-items:center;gap:8px;background:#0a2050;color:#fff;padding:7px 12px;font-size:13px}
+#dica.on{display:flex}
+#dica button{margin-left:auto;padding:3px 9px}
+#gire{display:none;text-align:center;background:#161b22;color:#8b949e;font-size:12px;padding:3px}
+@media (orientation:portrait){#gire{display:block}}
+@media (orientation:landscape) and (max-height:500px){
+  header{padding:4px 10px;gap:6px} button{padding:6px 10px}
+  #tele{grid-template-columns:repeat(9,1fr);padding:3px 10px;font-size:11px}
+  #tele div{padding:2px 4px} #msg{padding:2px 12px;min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 #mt{display:none;position:fixed;inset:0;background:#0d1117f2;z-index:5;padding:14px;flex-direction:column;gap:10px;overflow:auto}
 #mt.on{display:flex}
 #mt h3{margin:0;color:#fff;font-size:16px}
@@ -58,6 +77,8 @@ button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
   <button id="arm">ARMAR</button>
 </header>
 
+<div id="dica"><span id="dicat"></span><button id="dicax">OK</button></div>
+<div id="gire">Deite o celular para pilotar melhor &#8635;</div>
 <div id="mt">
   <div class="lin"><h3>Teste dos motores</h3><button id="mtf" style="margin-left:auto">FECHAR</button></div>
   <div class="aviso"><b>SEM HELICE.</b> Drone desarmado, preso na mao ou na mesa. Segure o botao do motor:
@@ -218,6 +239,24 @@ function connect(){
   ws.onmessage=e=>{ try{ show(JSON.parse(e.data)); }catch(_){} };
 }
 connect();
+
+// ---- "app" no iPhone: dica de Adicionar a Tela de Inicio (uma vez) ----
+(()=>{
+  const app=navigator.standalone||matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  let visto=''; try{ visto=localStorage.getItem('vs_dica')||''; }catch(_){}
+  const d=document.getElementById('dica'), t=document.getElementById('dicat');
+  if(!app && !visto){
+    t.innerHTML=/iPhone|iPad|iPod/.test(navigator.userAgent)
+      ? 'Vire app: toque em Compartilhar (&#9633;&#8593;) &rarr; <b>Adicionar a Tela de Inicio</b>.'
+      : 'Vire app: menu do navegador &rarr; <b>Adicionar a tela inicial</b>.';
+    d.classList.add('on');
+  } else if(app && visto!=='app'){
+    t.innerHTML='Desligue o <b>Bloqueio Automatico</b> da tela enquanto voa: tela apagada = sinal perdido = o drone pousa sozinho.';
+    d.classList.add('on');
+  }
+  document.getElementById('dicax').onclick=()=>{ d.classList.remove('on');
+    try{ localStorage.setItem('vs_dica', app?'app':'1'); }catch(_){} };
+})();
 
 // ---- teste dos motores (so desarmado; o drone corta sozinho 0,25 s depois do ultimo pacote) ----
 S.mt=-1;

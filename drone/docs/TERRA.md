@@ -43,6 +43,14 @@ Se o upload não começar no C3: segure o BOOT, aperte e solte o RESET e solte o
 
 **LED da terra:** aceso = drone respondendo; piscando = sem sinal do drone.
 
+## Como app no celular
+
+Com o celular na VOASUL-TERRA, abra `http://192.168.4.1` no Safari e toque em **Compartilhar → Adicionar à
+Tela de Início**. Aparece o ícone **VoaSul**: ele abre o controle em tela cheia, sem a barra do Safari, e
+funciona sem internet. Deite o celular (paisagem). **Desligue o Bloqueio Automático** enquanto voa: tela
+apagada derruba a conexão e o drone pousa sozinho. O ícone e o manifesto vêm da terra (`/icone.png`,
+`/manifest.webmanifest`).
+
 ## Pelo site (painel do piloto)
 
 `voasul.com.br/perfil/SEU-NOME/controle-drone` guarda o registro do drone e o diário de voo (no próprio

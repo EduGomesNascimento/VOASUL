@@ -21,6 +21,7 @@
 #include "config.h"
 #include "websocket.h"
 #include "webui.h"
+#include "icone.h"
 
 #define TERRA_SSID   "VOASUL-TERRA"
 #define TERRA_PASS   WIFI_AP_PASS
@@ -80,31 +81,55 @@ static void onWsText(const char *line) {
 }
 
 // ---------------------------------------------------------------- pagina
-static void serveHttp() {
-  WiFiClient c = http.accept();
-  if (!c) return;
-  const uint32_t prazo = millis() + 400;
-  uint8_t nl = 0;
-  while (c.connected() && millis() < prazo) {      // consome os cabecalhos
-    if (!c.available()) { delay(1); continue; }
-    const char ch = (char)c.read();
-    if (ch == '\n') { if (++nl == 2) break; }
-    else if (ch != '\r') nl = 0;
-  }
-  const size_t n = strlen(WEBUI_HTML);
-  char head[192];
-  const int hn = snprintf(head, sizeof(head),
-    "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %u\r\n"
-    "Cache-Control: no-cache\r\nConnection: close\r\n\r\n", (unsigned)n);
-  c.write((const uint8_t *)head, hn);
+// Manifesto do "app" (Android); no iPhone valem as tags apple-* da pagina.
+static const char MANIFESTO[] =
+  "{\"name\":\"VoaSul Controle\",\"short_name\":\"VoaSul\",\"start_url\":\"/\",\"display\":\"fullscreen\","
+  "\"orientation\":\"landscape\",\"background_color\":\"#0d1117\",\"theme_color\":\"#0d1117\","
+  "\"icons\":[{\"src\":\"/icone.png\",\"sizes\":\"180x180\",\"type\":\"image/png\"}]}";
+
+static void escreve(WiFiClient &c, const uint8_t *d, size_t n) {
   size_t enviado = 0;
   while (enviado < n && c.connected()) {
     const size_t bloco = (n - enviado > 1024) ? 1024 : (n - enviado);
-    const size_t w = c.write((const uint8_t *)WEBUI_HTML + enviado, bloco);
+    const size_t w = c.write(d + enviado, bloco);
     if (w == 0) break;
     enviado += w;
     delay(0);
   }
+}
+
+// Serve a pagina de controle, o icone do app (/icone.png) e o manifesto. So a primeira linha
+// do pedido importa ("GET /icone.png HTTP/1.1"); o resto dos cabecalhos e descartado.
+static void serveHttp() {
+  WiFiClient c = http.accept();
+  if (!c) return;
+  char linha[40];
+  uint8_t li = 0, nl = 0;
+  bool primeira = true;
+  const uint32_t prazo = millis() + 400;
+  while (c.connected() && millis() < prazo) {
+    if (!c.available()) { delay(1); continue; }
+    const char ch = (char)c.read();
+    if (primeira && ch != '\r' && ch != '\n' && li < sizeof(linha) - 1) linha[li++] = ch;
+    if (ch == '\n') { primeira = false; if (++nl == 2) break; }
+    else if (ch != '\r') nl = 0;
+  }
+  linha[li] = '\0';
+
+  const char *tipo = "text/html; charset=utf-8", *cache = "no-cache";
+  const uint8_t *corpo = (const uint8_t *)WEBUI_HTML;
+  size_t n = strlen(WEBUI_HTML);
+  if (strncmp(linha, "GET /icone.png", 14) == 0) {
+    tipo = "image/png"; cache = "max-age=604800"; corpo = ICONE_PNG; n = ICONE_PNG_LEN;
+  } else if (strncmp(linha, "GET /manifest.webmanifest", 25) == 0) {
+    tipo = "application/manifest+json"; corpo = (const uint8_t *)MANIFESTO; n = strlen(MANIFESTO);
+  }
+  char head[200];
+  const int hn = snprintf(head, sizeof(head),
+    "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %u\r\nCache-Control: %s\r\n"
+    "Connection: close\r\n\r\n", tipo, (unsigned)n, cache);
+  c.write((const uint8_t *)head, hn);
+  escreve(c, corpo, n);
   c.stop();
 }
 
