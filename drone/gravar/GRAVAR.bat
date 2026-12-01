@@ -28,6 +28,17 @@ set "ET_CACHE=%LOCALAPPDATA%\voasul-esptool"
 call :acha_esptool
 if not defined ET goto sem_esptool
 
+rem Tem um CP2102 ligado sem driver? Oferece instalar logo de cara.
+if not exist "%~dp0driver_cp210x.ps1" goto menu
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0driver_cp210x.ps1" -SoVerificar
+if not errorlevel 1 goto menu
+echo.
+echo  A placa esta ligada, mas o Windows NAO tem o driver do chip USB dela - CP2102.
+echo  Sem ele nao aparece porta COM e nao da para gravar.
+set "CONF="
+set /p "CONF=Baixar e instalar o driver agora? S/N: "
+if /i "%CONF%"=="S" goto driver
+
 :menu
 cls
 echo ==========================================================
@@ -39,6 +50,7 @@ echo   [2] Estacao terra  - ESP32-C3 Super Mini
 echo   [3] Apagar a memoria do drone   - ESP32
 echo   [4] Apagar a memoria da terra   - ESP32-C3
 echo   [5] Ver as portas USB/COM
+echo   [6] Instalar o driver USB da placa - CP2102 / CP210x
 echo   [0] Sair
 echo.
 set "OPC="
@@ -48,6 +60,7 @@ if "%OPC%"=="2" goto terra
 if "%OPC%"=="3" goto apaga_drone
 if "%OPC%"=="4" goto apaga_terra
 if "%OPC%"=="5" goto portas
+if "%OPC%"=="6" goto driver
 if "%OPC%"=="0" goto fim
 goto menu
 
@@ -91,7 +104,7 @@ if not errorlevel 1 goto gravou
 echo.
 echo  [ERRO] A gravacao nao deu certo. Confira:
 echo    - o cabo e de DADOS? Cabo so de carga nao grava.
-echo    - o driver CH340 ou CP210x esta instalado? A opcao 5 mostra as portas.
+echo    - o driver da placa esta instalado? Opcao 5 mostra as portas, opcao 6 instala o do CP2102.
 echo    - a placa escolhida no menu e a certa? Drone = ESP32, terra = ESP32-C3.
 echo    - nenhum outro programa esta usando a porta: monitor serial, Arduino IDE...
 goto volta
@@ -141,9 +154,20 @@ echo.
 echo  Portas COM encontradas:
 powershell -NoProfile -Command "$p = Get-CimInstance Win32_PnPEntity | Where-Object { $_.Name -match '\(COM\d+\)' }; if ($p) { $p | ForEach-Object { '   ' + $_.Name } } else { '   nenhuma' }"
 echo.
-echo  CH340 ou CP210x = sua placa. Se nao aparece nada com a placa ligada:
+echo  CP210x ou CH340 = sua placa. Se nao aparece nada com a placa ligada:
 echo    - troque o cabo; muitos so carregam.
-echo    - instale o driver: CH340 em wch-ic.com, CP210x em silabs.com
+echo    - CP2102 / CP210x: a opcao 6 baixa e instala o driver.
+echo    - CH340: driver em wch-ic.com - procure CH341SER.
+goto volta
+
+:driver
+if exist "%~dp0driver_cp210x.ps1" goto driver_roda
+echo.
+echo  [ERRO] Falta o arquivo driver_cp210x.ps1 ao lado deste .bat.
+goto volta
+:driver_roda
+echo.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0driver_cp210x.ps1"
 goto volta
 
 :volta
