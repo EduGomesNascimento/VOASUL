@@ -71,7 +71,7 @@ static void addPeer(const uint8_t *mac) {
 // Comando do celular -> drone. Antes de conhecer o drone vai em broadcast; depois, direto
 // para ele (assim o radio confirma a entrega e repete se perder).
 static void onWsText(const char *line) {
-  if (line[0] != 'C' || line[1] != ',') return;
+  if ((line[0] != 'C' && line[0] != 'M') || line[1] != ',') return;   // comando ou teste de motor
   char buf[96];
   const int n = snprintf(buf, sizeof(buf), RADIO_ID "%s", line);
   if (n <= 0 || n >= (int)sizeof(buf)) return;

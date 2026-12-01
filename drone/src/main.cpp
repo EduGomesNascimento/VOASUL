@@ -424,9 +424,24 @@ static void flightStep() {
                     (millis() - cmd.lastPacketMs) < FAILSAFE_TIMEOUT_MS;
 
   // --- maquina de estados ---
+  bool testeAtivo = false;   // teste de motor da pagina (so em ST_DISARMED)
   switch (state) {
-    case ST_DISARMED:
-      motors.setEnabled(false);
+    case ST_DISARMED: {
+      // Teste de motor na bancada (pagina > MOTORES): so desarmado, um motor por vez, ate
+      // MOTOR_TEST_MAX, e so enquanto chegam pacotes "M" (soltou o botao ou caiu o link: para).
+      const bool testando = cmd.testMotor >= 0 && cmd.testMotor < 4 && !cmd.arm && !batt.critical &&
+                            cmd.testMs != 0 && (millis() - cmd.testMs) < MOTOR_TEST_TIMEOUT_MS;
+      static bool testava = false;
+      if (testava && !testando) stateMsg = "pronto - desarmado";
+      testava = testando;
+      testeAtivo = testando;
+      if (testando) {
+        static const char *const NOMES[4] = {"teste: motor FR", "teste: motor RR", "teste: motor RL", "teste: motor FL"};
+        motors.testa((uint8_t)cmd.testMotor, cmd.testDuty);
+        stateMsg = NOMES[cmd.testMotor];
+      } else {
+        motors.setEnabled(false);
+      }
       resetControllers();
       if (cmd.arm && link) {
         if (cmd.throttle > 0.05f) {
@@ -450,6 +465,7 @@ static void flightStep() {
         }
       }
       break;
+    }
 
     case ST_ARMED:
       if (!cmd.arm) {
@@ -545,7 +561,7 @@ static void flightStep() {
 
   // --- controle ---
   if (state == ST_ARMED || state == ST_LANDING) runControl(cmd, dt);
-  else                                          motors.stop();
+  else if (!testeAtivo)                         motors.stop();
 
   // --- telemetria para o nucleo de rede ---
   static uint8_t teleDiv = 0;

@@ -1,4 +1,5 @@
 #include "protocol.h"
+#include "config.h"
 #include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -49,6 +50,29 @@ bool parseCommand(const char *line, ControlInput &cmd, uint32_t nowMs) {
   cmd.land     = flags & 8;
   // So marca o link como vivo depois de um pacote inteiro e valido: lixo na rede nao
   // pode segurar o failsafe.
+  cmd.lastPacketMs = nowMs ? nowMs : 1;
+  return true;
+}
+
+bool parseMotorTest(const char *line, ControlInput &cmd, uint32_t nowMs) {
+  if (!line || line[0] != 'M' || line[1] != ',') return false;
+  const char *p = line + 2;
+  if (*p < '0' || *p > '3' || p[1] != ',') return false;
+  const int8_t motor = (int8_t)(*p - '0');
+  p += 2;
+  for (const char *c = p; *c; c++) {             // so numero decimal simples
+    if ((*c >= '0' && *c <= '9') || *c == '.') continue;
+    if (*c == '\r' || *c == '\n') { if (c[1] && c[1] != '\n') return false; break; }
+    return false;
+  }
+  char *end;
+  const float duty = strtof(p, &end);
+  if (end == p || !isfinite(duty) || duty < 0.0f) return false;
+  cmd.testMotor = motor;
+  cmd.testDuty = duty > MOTOR_TEST_MAX ? MOTOR_TEST_MAX : duty;
+  cmd.testMs = nowMs ? nowMs : 1;
+  cmd.arm = false;                               // teste de motor = drone desarmado
+  cmd.throttle = 0.0f;
   cmd.lastPacketMs = nowMs ? nowMs : 1;
   return true;
 }

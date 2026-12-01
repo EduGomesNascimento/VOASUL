@@ -206,8 +206,9 @@ dessoldadora, pinça, alicate de corte, lupa, multímetro, fio rígido (jumper).
 2. Meça o 3V3 no pino do ESP32: 3,2 a 3,35 V.
 3. Abra a página: atitude, altitude e bateria aparecem. **Calibre a bateria**: compare a
    tensão da página com o multímetro e ajuste `VBAT` no firmware se errar mais de 0,05 V.
-4. **Teste de canal, um motor por vez** (ainda sem hélice), pela tela de teste de motor:
-   gire cada motor a 10 % e anote **qual gira** e **para que lado**.
+4. **Teste de canal, um motor por vez** (ainda sem hélice): no controle, botão **MOTORES**.
+   Marque "Tirei as 4 hélices", deixe a potência em 10 % e **segure** o botão de cada motor (ele gira
+   enquanto o dedo estiver em cima; só funciona desarmado, no máximo 30 %). Anote **qual gira** e **para que lado**.
 
 | Motor | Posição | Tem de girar |
 |---|---|---|

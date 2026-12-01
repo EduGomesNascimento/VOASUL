@@ -66,6 +66,16 @@ void Motors::stop() {
   _thrPrev = 0.0f;   // rearmar depois disto comeca do zero, nao de onde parou
 }
 
+void Motors::testa(uint8_t idx, float duty) {
+  _enabled = false;                  // mix() continua bloqueado
+  _spoolOn = false;
+  duty = constrain(duty, 0.0f, MOTOR_TEST_MAX);
+  for (uint8_t i = 0; i < 4; i++) {
+    out[i] = (i == idx) ? duty : 0.0f;
+    write(i, out[i]);
+  }
+}
+
 void Motors::armStart() {
   _spoolOn = true;
   _spoolMs = millis();

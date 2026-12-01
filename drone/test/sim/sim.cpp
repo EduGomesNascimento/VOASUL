@@ -142,6 +142,7 @@ struct Mundo {
   std::vector<std::pair<double, std::string>> transicoes;
   std::vector<std::string> log;
   bool verbose = false;
+  bool testePermitido = false;   // cenario do teste de motor: um motor ligado desarmado e esperado
   std::vector<std::string> falhas;
   double maxImpacto = 0, maxZ = 0, maxTilt = 0, minParede = 1e9;
   Telemetry tele{}; int nTele = 0; int teleRuim = 0; int teleMaior = 0;
@@ -514,7 +515,9 @@ void Receiver::poll() {
     if (W.piloto && W.piloto(W.t(), linha) && W.u01() >= W.perdaPacote) handlePacket(linha.c_str());
   }
 }
-void Receiver::handlePacket(const char *line, bool) { parseCommand(line, cmd, millis()); }
+void Receiver::handlePacket(const char *line, bool) {
+  if (!parseCommand(line, cmd, millis()) && !cmd.arm) parseMotorTest(line, cmd, millis());   // igual ao receiver.cpp
+}
 bool Receiver::radioActive() const { return false; }
 bool Receiver::linkAlive() const { return cmd.lastPacketMs && millis() - cmd.lastPacketMs < FAILSAFE_TIMEOUT_MS; }
 void Receiver::sendTelemetry(const Telemetry &t) {
@@ -864,6 +867,36 @@ std::vector<Cenario> cenarios() {
       exige(armou >= 6, "nao armou todas as vezes (" + std::to_string(armou) + ")");
     }});
 
+  // Teste de motor da pagina (MOTORES): so desarmado, um motor, ate 30%, para ao soltar.
+  C.push_back({"teste_motor", 13, nullptr, [] {
+      W.testePermitido = true;
+      W.piloto = [](double t, std::string &l) {
+        if (t < 4.0) return false;
+        if (t >= 5 && t < 7) l = "M,0,0.10";                              // FR a 10%
+        else if (t >= 8 && t < 9) l = "M,2,0.90";                         // RL pedindo 90%
+        else if (t >= 9.5 && t < 10.5) l = cmdLinha(0, 0, 0, 0, 1);       // arma (manual, throttle 0)
+        else if (t >= 10.5 && t < 11.0) l = "M,1,0.20";                   // teste com o drone ARMADO
+        else if (t >= 11.0 && t < 12.0) l = cmdLinha(0, 0, 0, 0, 1);
+        else l = cmdLinha(0, 0, 0, 0, 0);
+        return true;
+      };
+    }, [](double t) {
+      auto um = [](int alvo, double duty) {
+        for (int i = 0; i < 4; i++) {
+          const double d = W.dutyMotor(i);
+          if (i == alvo ? std::fabs(d - duty) > 0.012 : d > 0) return false;
+        }
+        return true;
+      };
+      static bool f1 = false, f2 = false, f3 = false, f4 = false;
+      if (t > 5.3 && t < 6.9 && !um(0, 0.10) && !f1) { f1 = true; falha("FR nao girou sozinho a 10%"); }
+      if (t > 7.3 && t < 7.9 && !um(-1, 0) && !f2) { f2 = true; falha("motor nao parou 0,3 s depois de soltar o botao"); }
+      if (t > 8.3 && t < 8.9 && !um(2, MOTOR_TEST_MAX) && !f3) { f3 = true; falha("o teto de 30% nao segurou o pedido de 90%"); }
+      if (t > 10.55 && t < 10.85 && W.fw != FW_ARMADO && !f4) { f4 = true; falha("pacote de teste desarmou o drone armado"); }
+    }, [] {
+      exige(tTransicao("subindo") > 9.4, "nao armou depois do teste");
+    }});
+
   return C;
 }
 
@@ -873,6 +906,12 @@ void invariantes() {
     const double d = W.dutyMotor(i);
     if (!std::isfinite(d) || d < 0 || d > MOTOR_MAX + 0.002) { falha("duty de motor invalido: " + num(d)); return; }
     if ((W.fw == FW_DESARMADO || W.fw == FW_FATAL || W.fw == FW_CALIB || W.fw == FW_BOOT) && d > 0) {
+      if (W.testePermitido && W.fw == FW_DESARMADO && d <= MOTOR_TEST_MAX + 0.002) {
+        int ligados = 0;
+        for (int j = 0; j < 4; j++) ligados += W.dutyMotor(j) > 0;
+        if (ligados == 1) continue;
+        falha("teste de motor ligou mais de um motor"); return;
+      }
       falha(std::string("motor ligado com o firmware em ") + nomeFw(W.fw)); return;
     }
   }

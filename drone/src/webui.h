@@ -34,6 +34,18 @@ button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
 .pad{flex:1;position:relative;touch-action:none}
 .pad canvas{width:100%;height:100%;display:block}
 #msg{padding:4px 12px;font-size:12px;color:#8b949e;min-height:22px}
+#mt{display:none;position:fixed;inset:0;background:#0d1117f2;z-index:5;padding:14px;flex-direction:column;gap:10px;overflow:auto}
+#mt.on{display:flex}
+#mt h3{margin:0;color:#fff;font-size:16px}
+.aviso{background:#3d1d00;border:1px solid #f0883e;color:#ffc58a;border-radius:6px;padding:8px 10px;font-size:13px}
+#mtx{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:420px;width:100%;align-self:center}
+#mtx button{padding:20px 6px;font-size:16px;line-height:1.3;touch-action:none}
+#mtx button small{display:block;font-size:11px;font-weight:500;color:#8b949e}
+#mtx button.on{background:#da3633;border-color:#da3633;color:#fff}
+#mtx button.on small{color:#fff}
+#mtx:not(.ok) button{opacity:.35}
+.lin{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#mtp{flex:1;min-width:140px}
 </style></head><body>
 
 <header>
@@ -41,9 +53,27 @@ button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
   <button id="alt" class="on">ALT HOLD</button>
   <button id="desvio">DESVIO</button>
   <button id="pousar">POUSAR</button>
+  <button id="motores">MOTORES</button>
   <button id="site">SITE</button>
   <button id="arm">ARMAR</button>
 </header>
+
+<div id="mt">
+  <div class="lin"><h3>Teste dos motores</h3><button id="mtf" style="margin-left:auto">FECHAR</button></div>
+  <div class="aviso"><b>SEM HELICE.</b> Drone desarmado, preso na mao ou na mesa. Segure o botao do motor:
+  ele gira enquanto o dedo estiver em cima. Olhe de CIMA e confira o sentido.</div>
+  <label class="lin"><input type="checkbox" id="mtok"> Tirei as 4 helices</label>
+  <div class="lin">Potencia <input type="range" id="mtp" min="5" max="30" value="10"> <b id="mtv">10%</b></div>
+  <div style="text-align:center;color:#3fb950;font-size:12px">&#9650; FRENTE (lado do MT3608)</div>
+  <div id="mtx">
+    <button data-m="3">FL<small>frente-esquerda<br>gira HORARIO &#8635;</small></button>
+    <button data-m="0">FR<small>frente-direita<br>gira ANTI-HORARIO &#8634;</small></button>
+    <button data-m="2">RL<small>tras-esquerda<br>gira ANTI-HORARIO &#8634;</small></button>
+    <button data-m="1">RR<small>tras-direita<br>gira HORARIO &#8635;</small></button>
+  </div>
+  <div style="font-size:12px;color:#8b949e">Girou ao contrario: troque os dois fios daquele motor. Girou outro motor:
+  confira as soldas dos fios. Nao girou: veja o MOSFET e a solda (manual, guia de defeitos).</div>
+</div>
 
 <div id="pads">
   <div class="pad"><canvas id="cL"></canvas></div>
@@ -189,9 +219,35 @@ function connect(){
 }
 connect();
 
+// ---- teste dos motores (so desarmado; o drone corta sozinho 0,25 s depois do ultimo pacote) ----
+S.mt=-1;
+const MT=document.getElementById('mt'), MTX=document.getElementById('mtx'), MTOK=document.getElementById('mtok');
+document.getElementById('motores').onclick=()=>{
+  if(S.arm){ msg('Desarme antes de testar os motores.'); return; }
+  MT.classList.add('on');
+};
+document.getElementById('mtf').onclick=()=>{ S.mt=-1; MT.classList.remove('on'); };
+MTOK.onchange=()=>MTX.classList.toggle('ok',MTOK.checked);
+document.getElementById('mtp').oninput=e=>document.getElementById('mtv').textContent=e.target.value+'%';
+MTX.querySelectorAll('button').forEach(b=>{
+  const solta=()=>{ S.mt=-1; b.classList.remove('on'); };
+  b.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    if(!MTOK.checked){ msg('Marque "Tirei as 4 helices" primeiro.'); return; }
+    if(S.arm) return;
+    S.mt=+b.dataset.m; b.classList.add('on'); b.setPointerCapture(e.pointerId);
+  });
+  b.addEventListener('pointerup',solta); b.addEventListener('pointercancel',solta);
+  b.addEventListener('lostpointercapture',solta);
+});
+
 // 50 Hz de comando: menos que isso e o failsafe de 400 ms comeca a disparar
 setInterval(()=>{
   if(!ws||ws.readyState!==1) return;
+  if(S.mt>=0 && !S.arm){
+    ws.send('M,'+S.mt+','+(document.getElementById('mtp').value/100).toFixed(2));
+    return;
+  }
   const f=(S.arm?1:0)|(S.alt?2:0)|(S.av?4:0)|(S.land?8:0);
   // desarmado e no primeiro segundo depois de armar: throttle em zero (o drone exige para armar)
   const thr=(!S.arm||Date.now()-S.armT<1000)?0:S.thr;

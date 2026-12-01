@@ -143,7 +143,10 @@ void Receiver::handlePacket(const char *line, bool fromRadio) {
   if (!fromRadio && radioActive()) return;
   // parseCommand (protocol.cpp) descarta pacote truncado, nan/inf e flags absurdas, e so
   // entao marca o link como vivo.
-  if (parseCommand(line, cmd, millis()) && fromRadio) _lastRadioMs = millis();
+  // Teste de motor so vale com o drone desarmado: armado, um "M" e ignorado (senao um pacote
+  // perdido de teste desarmaria o drone no ar).
+  const bool ok = parseCommand(line, cmd, millis()) || (!cmd.arm && parseMotorTest(line, cmd, millis()));
+  if (ok && fromRadio) _lastRadioMs = millis();
 }
 
 void Receiver::poll() {

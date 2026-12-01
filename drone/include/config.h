@@ -35,6 +35,8 @@
 // ---------------------------------------------------------------- MOTORES
 #define MOTOR_IDLE         0.08f  // throttle minimo com o drone armado
 #define MOTOR_MAX          0.95f  // teto, deixa margem para o PID corrigir
+#define MOTOR_TEST_MAX     0.30f  // teto do teste de motor na bancada (sem helice)
+#define MOTOR_TEST_TIMEOUT_MS 250 // sem pacote de teste por isso: o motor para
 
 // --- partida suave ---
 // Motor parado e rotor travado: a unica coisa que limita a corrente e a
