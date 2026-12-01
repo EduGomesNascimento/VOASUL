@@ -561,6 +561,7 @@ static void flightStep() {
     sharedTele.front = range.frontDistance;
     sharedTele.irL = range.irLeft;
     sharedTele.irR = range.irRight;
+    sharedTele.irOn = TEM_IR;
     sharedTele.vbat = batt.voltage;
     sharedTele.armed = (state == ST_ARMED || state == ST_LANDING);
     sharedTele.altHold = cmd.altHold;

@@ -32,6 +32,7 @@ struct Telemetry {
   float altitude, verticalSpeed;
   float ground, front;
   bool  irL, irR;
+  bool  irOn;            // false = IR desligado no firmware (TEM_IR 0): a pagina mostra "desligado"
   float vbat;
   bool  armed, altHold, avoid, usingSonar;
   float m[4];

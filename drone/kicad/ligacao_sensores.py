@@ -157,6 +157,8 @@ def main():
     txt(c, 40, H - 50, 'Drone VoaSul - ligação dos sensores (J2 e J3)', 16, 'SB')
     txt(c, 40, H - 66, 'Placa vista de CIMA, com a frente (MT3608) para cima. Siga o NOME escrito em cada pino, '
         'não a cor do fio.', 8.5, 'S', HexColor('#444444'))
+    txt(c, 40, H - 79, 'IR (J3): DESLIGADO no firmware atual - só para quando houver FC-51. Os sonares (J2) '
+        'valem já.', 8.5, 'SB', HexColor('#c0392b'))
 
     # ---------------------------------------------------------------- conectores na placa
     y_con = H - 330
@@ -230,7 +232,7 @@ def main():
     y -= 30
     c.setStrokeColor(HexColor('#c0392b'))
     c.setLineWidth(1.4)
-    c.roundRect(40, y - 112, W - 80, 122, 6, stroke=1, fill=0)
+    c.roundRect(40, y - 136, W - 80, 146, 6, stroke=1, fill=0)
     txt(c, 54, y - 8, 'O sensor de DOMO BRANCO (PIR, HC-SR501) NÃO serve como o IR do drone', 11, 'SB',
         HexColor('#c0392b'))
     pir = [
@@ -239,8 +241,9 @@ def main():
         'Ele precisa de 5 a 20 V (o J3 dá 3,3 V) e a saída dele é ao contrário da do FC-51 (sobe quando detecta).',
         'Pernas do PIR, se quiser usar em outro projeto: a do MEIO é a saída (OUT); as das pontas são VCC e GND '
         '(tire o domo, ele sai puxando, e leia a escrita embaixo).',
-        'O certo é o FC-51: placa verde com 2 LEDs (um transparente, um preto), 1 trimpot azul e 3 pinos '
-        '(VCC, GND, OUT). Uns R$ 10 os dois. Até chegar: deixe o J3 VAZIO e o botão DESVIO desligado.',
+        'POR ISSO O FIRMWARE VEM COM O IR DESLIGADO (TEM_IR 0): deixe o J3 VAZIO. O botão DESVIO continua '
+        'valendo para o sonar da frente. Se um dia arrumar 2 FC-51 (placa verde, 2 LEDs, 3 pinos), ligue no J3 '
+        'como na tabela, troque TEM_IR para 1 em include/config.h e grave de novo.',
     ]
     yy = y - 26
     for a in pir:

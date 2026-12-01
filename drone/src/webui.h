@@ -186,8 +186,9 @@ function show(t){
   if('fr' in t){
     $('tf').textContent=t.fr<0?'livre':t.fr.toFixed(2)+' m';
     $('tf').className=t.fr>=0&&t.fr<0.9?'warn':'';
-    $('ti').textContent=(t.ir&1?'■':'□')+' '+(t.ir&2?'■':'□');
-    $('ti').className=t.ir?'warn':'';
+    if(t.ir<0){$('ti').textContent='desligado';$('ti').className='';}
+    else{$('ti').textContent=(t.ir&1?'■':'□')+' '+(t.ir&2?'■':'□');
+    $('ti').className=t.ir?'warn':'';}
   }
   if(t.st) msg(t.st);
   if(!t.armed && S.arm){   // o drone desarmou sozinho (pousou, failsafe, bateria)

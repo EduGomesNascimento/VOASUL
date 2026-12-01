@@ -323,6 +323,8 @@ perda de pacotes** a cada 10 m, em campo aberto, drone a ~1 m do chão. O Serial
 > sonar (J2, 2x HC-SR04) e do IR (J3, 2x FC-51). Sem algum deles, troque `TEM_SONAR`/`TEM_IR` para 0
 > em `include/config.h`. O fluxo óptico (J4) pode ficar vazio.
 > **IR:** tem de ser o FC-51 (2 LEDs + trimpot, 3 pinos); o PIR de domo branco (HC-SR501) não serve.
+> Como os sensores disponíveis são PIR, o firmware vem com **`TEM_IR 0`** (IR desligado) e o J3 fica vazio;
+> o DESVIO funciona só com o sonar da frente. Com 2 FC-51: ligue no J3 (`kicad/saidas/ligacao_sensores.pdf`) e volte para 1.
 > O controle é o **app no celular através da estação terra** (ESP32-C3 na capinha, ESP-NOW até o
 > drone: `docs/TERRA.md`), com o botão **DESVIO** para o sonar da frente e os IR. A energia
 > (bateria ou cabo) continua em aberto.

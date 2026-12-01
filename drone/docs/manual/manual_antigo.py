@@ -475,7 +475,8 @@ def caracteristicas(c):
         ('Laço de controle', '400 Hz: filtro de Mahony + PID em cascata (ângulo -> velocidade angular)'),
         ('Atitude', 'BMI160: giroscópio 1000 graus/s, acelerômetro 8 g; I2C 0x69 em barramento próprio'),
         ('Altitude', 'HC-SR04 para baixo (até 3,5 m) + BMP280 (I2C 0x76) + aceleração vertical'),
-        ('Obstáculos', 'HC-SR04 frontal (freia pela velocidade e para a ~0,5 m) + 2 IR FC-51 laterais'),
+        ('Obstáculos', 'HC-SR04 frontal (freia pela velocidade e para a ~0,5 m). IR laterais DESLIGADOS '
+                        '(TEM_IR 0): só com 2 FC-51, o PIR de domo não serve'),
         ('Fluxo óptico', 'PMW3901 pela SPI, opcional: segura a posição de 8 cm a 2,5 m de altura'),
         ('Motores', '4 coreless 1020, MOSFET AO3400A, PWM de 20 kHz com 10 bits'),
         ('Alimentação', 'LiPo 1S 3,7 V 500 a 600 mAh, 25C ou mais; step-up MT3608 ajustado em 5,0 V'),
@@ -507,7 +508,7 @@ def blocos(c):
     caixa(c, 520, 395, 120, 46, ['U3 BMI160', 'giro + acel (Wire1)'])
     caixa(c, 520, 335, 120, 46, ['U4 BMP280', 'barômetro (Wire)'])
     caixa(c, 520, 255, 120, 56, ['U5 / U6 HC-SR04', 'baixo: altura', 'frente: desvio'])
-    caixa(c, 520, 185, 120, 46, ['U7 / U8 FC-51', 'IR esquerdo/direito'])
+    caixa(c, 520, 185, 120, 46, ['U7 / U8 FC-51', 'desligado (TEM_IR 0)'])
     caixa(c, 520, 115, 120, 46, ['J4 PMW3901', 'fluxo óptico (opc.)'])
     caixa(c, 290, 150, 150, 60, ['ESTAÇÃO TERRA', 'ESP32-C3 na capinha', 'do celular'])
     caixa(c, 80, 150, 120, 60, ['CELULAR', 'página de pilotagem', '192.168.4.1'])
@@ -558,7 +559,7 @@ def equivalencia(c):
         ('U3', 'GY-BMI160 (7 pinos)', 'I2C 0x69 (SAO no 3V3)', '-'),
         ('U4', 'GY-BMP280-3.3 (6 pinos)', 'I2C 0x76 (SDO no GND)', '-'),
         ('U5, U6', 'Ultrassom HC-SR04', '5 V, ECHO por divisor', 'HC-SR04P (3 a 5 V)'),
-        ('U7, U8', 'IR de obstáculo FC-51', '3 pinos, no 3V3', 'PIR de domo (HC-SR501) NÃO serve'),
+        ('U7, U8', 'IR de obstáculo FC-51', '3 pinos, no 3V3; hoje DESLIGADO', 'PIR de domo (HC-SR501) NÃO serve'),
         ('J4', 'Fluxo óptico PMW3901', 'opcional, SPI', 'deixe vazio: o drone voa igual'),
         ('Q1-Q4', 'MOSFET canal N, SOT-23', 'AO3400A', 'SI2302'),
         ('D1-D4', 'Diodo Schottky, SMA', 'SS34', 'SS14, SS24, 1N5819'),
@@ -803,7 +804,7 @@ def operacao(c):
         'ARMAR só funciona com o throttle embaixo, o drone nivelado (menos de 25 graus) e bateria boa.',
         'Manche esquerdo: throttle e guinada. Manche direito: rolagem e arfagem (volta ao centro).',
         'ALT HOLD: manche esquerdo no meio segura a altura; acima sobe, abaixo desce (até 0,8 m/s).',
-        'DESVIO: liga o sonar da frente e os IR. O nariz não abaixa mais que 10 graus; a ~0,5 m ele para.',
+        'DESVIO: liga o freio pelo sonar da frente (IR desligado nesta versão). O nariz não abaixa mais que 10 graus; a ~0,5 m ele para.',
         'POUSAR: desce a ~0,4 m/s e desliga sozinho ao tocar o chão.',
     ]
     for i, p in enumerate(passos, 1):
@@ -885,7 +886,7 @@ def ensaios(c):
         ('bateria crítica', 'bateria descarregando em voo', 'pousa sozinho, impacto 0,53 m/s', '30/30'),
         ('pane de motor', 'um motor para em voo', 'corta ao capotar em < 2 s', '30/30'),
         ('desvio frente', 'manche à frente contra parede', 'para a 0,44 m ou mais', '30/30'),
-        ('desvio IR', 'parede a 15 cm à esquerda', 'afasta para a direita', '30/30'),
+        ('IR desligado', 'parede ao lado; pinos 36/39 soltos', 'nunca acusa obstáculo lateral', '30/30'),
         ('I2C ruidoso', '3% das leituras falham', 'voa estável', '30/30'),
         ('IMU morta', 'BMI160 para em voo', 'motores cortados em < 0,15 s', '30/30'),
         ('pacotes lixo', '30% dos pacotes corrompidos', 'ignora; não segura o failsafe', '30/30'),

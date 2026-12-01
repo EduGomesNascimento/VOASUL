@@ -57,6 +57,13 @@ SIM_FLAGS := -std=gnu++17 -g -Wall -Wextra -Wno-unused-parameter -DSIM_PINOS_ESP
 sim_bin: $(SIM_SRC) sim/Arduino.h sim/Wire.h sim/SPI.h
 	$(CXX) $(SIM_FLAGS) -O2 -o $@ $(SIM_SRC)
 
+# Mesmo simulador com o IR ligado (TEM_IR 1, para quando chegarem os FC-51)
+sim_ir_bin: $(SIM_SRC) sim/Arduino.h sim/Wire.h sim/SPI.h
+	$(CXX) $(SIM_FLAGS) -DTEM_IR=1 -O2 -o $@ $(SIM_SRC)
+
+sim_ir: sim_ir_bin
+	./sim_ir_bin desvio_ir 1 && ./sim_ir_bin desvio_ir 2 && ./sim_ir_bin desvio_ir 3
+
 sim: sim_bin
 	./sim_bin 12
 

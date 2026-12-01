@@ -280,8 +280,13 @@ struct Mundo {
   }
 
   void sensoresDiscretos() {
+#if TEM_IR
     pinoNivel[PIN_IR_LEFT] = (P.paredeEsqY - pos.y) < 0.20 ? 0 : 1;   // FC-51 ativo em LOW
     pinoNivel[PIN_IR_RIGHT] = 1;
+#else
+    pinoNivel[PIN_IR_LEFT] = u01() < 0.5;    // J3 vazio: pino 36/39 solto, le qualquer coisa
+    pinoNivel[PIN_IR_RIGHT] = u01() < 0.5;
+#endif
     if (P.fluxo && simPmw.plugged) {                // PMW3901 acumulando contagens
       const double h = std::max(0.02, pos.z + 0.01);
       const V3 vb = giraInv(q, vel);
@@ -740,9 +745,21 @@ std::vector<Cenario> cenarios() {
     exige(W.minParede < 0.05, "o cenario de desvio nao testa nada: sem DESVIO tambem nao chegou na parede (" + num(W.minParede) + ")");
   }});
 
+#if TEM_IR
   C.push_back({"desvio_ir", 22, [](Params &p) { p.paredeEsqY = 0.15; }, [] { pg.av = true; pilotoAltHold(6.5, 99); }, nullptr, [] {
     exige(W.pos.y < -0.25, "IR esquerdo nao afastou o drone para a direita (y = " + num(W.pos.y) + ")");
   }});
+#else
+  // IR desligado no firmware (os sensores que temos sao PIR): parede ao lado, DESVIO ligado
+  // e pinos 36/39 soltos -> nada pode empurrar o drone para o lado.
+  C.push_back({"ir_desligado", 22, [](Params &p) { p.paredeEsqY = 0.15; }, [] { pg.av = true; pilotoAltHold(6.5, 99); },
+    [](double) {
+      static bool avisou = false;
+      if (!avisou && W.nTele && (W.tele.irL || W.tele.irR)) { avisou = true; falha("IR desligado, mas o firmware acusou obstaculo lateral"); }
+    }, [] {
+      exige(W.nTele > 0 && !W.tele.irOn, "telemetria diz que o IR esta ligado");
+    }});
+#endif
 
   C.push_back({"i2c_ruidoso", 36, [](Params &p) { p.falhaI2C = 0.03; }, [] { jan = Janela{12, 22}; pilotoAltHold(7.0, 22); },
     [](double t) { jan.amostra(t); }, [] {

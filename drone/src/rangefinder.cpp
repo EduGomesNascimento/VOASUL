@@ -124,6 +124,8 @@ void Rangefinders::begin() {
   irL.begin(PIN_IR_LEFT);
   irR.begin(PIN_IR_RIGHT);
   Serial.println("[RANGE] 2x IR prontos");
+#else
+  Serial.println("[RANGE] IR desligado (TEM_IR 0): desvio so pelo sonar da frente");
 #endif
 }
 

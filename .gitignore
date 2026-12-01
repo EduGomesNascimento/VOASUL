@@ -1,2 +1,3 @@
 drone/test/sim_bin
 drone/test/sim_asan_bin
+drone/test/sim_ir_bin

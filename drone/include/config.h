@@ -64,11 +64,15 @@
 // ---------------------------------------------------------------- ULTRASSOM
 // A placa tem os conectores do sonar (J2, 2x HC-SR04) e do IR (J3, 2x FC-51).
 // Se montar sem eles, troque para 0: pino solto daria altura e obstaculo falsos.
+// IR DESLIGADO (0): os sensores que temos sao PIR (domo branco, HC-SR501), que so sentem
+// calor de gente se mexendo, nao parede, e pedem 5 V (o J3 da 3,3 V). Com o J3 vazio os
+// pinos 36/39 ficam soltos (nao tem pull-up) e dariam obstaculo falso. Chegando 2 FC-51,
+// ligue no J3 e volte para 1. O desvio pelo sonar da frente (botao DESVIO) continua valendo.
 #ifndef TEM_SONAR
 #define TEM_SONAR             1
 #endif
 #ifndef TEM_IR
-#define TEM_IR                1
+#define TEM_IR                0
 #endif
 #define SONAR_PERIOD_MS       25    // disparos alternados -> 20 Hz por sensor
 #define SONAR_TIMEOUT_US      25000 // ~4 m ida e volta

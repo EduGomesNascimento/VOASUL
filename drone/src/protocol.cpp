@@ -56,13 +56,14 @@ bool parseCommand(const char *line, ControlInput &cmd, uint32_t nowMs) {
 static float fin(float v) { return isfinite(v) ? v : 0.0f; }
 
 int formatTelemetry(char *buf, size_t size, const Telemetry &t) {
-  // fr = distancia do sonar da frente (m, -1 = nada); ir = bit 1 esquerdo, bit 2 direito.
+  // fr = distancia do sonar da frente (m, -1 = nada); ir = bit 1 esquerdo, bit 2 direito,
+  // -1 = IR desligado no firmware.
   // So o que a pagina mostra: cabe com folga num pacote ESP-NOW (250 bytes com o prefixo).
   const int n = snprintf(buf, size,
     "{\"r\":%.1f,\"p\":%.1f,\"y\":%.0f,\"alt\":%.2f,\"vz\":%.2f,\"vb\":%.2f,"
     "\"armed\":%d,\"snr\":%d,\"fr\":%.2f,\"ir\":%d,\"hz\":%u,\"st\":\"%.48s\"}",
     fin(t.roll), fin(t.pitch), fin(t.yaw), fin(t.altitude), fin(t.verticalSpeed), fin(t.vbat),
-    t.armed ? 1 : 0, t.usingSonar ? 1 : 0, fin(t.front), (t.irL ? 1 : 0) | (t.irR ? 2 : 0),
+    t.armed ? 1 : 0, t.usingSonar ? 1 : 0, fin(t.front), t.irOn ? ((t.irL ? 1 : 0) | (t.irR ? 2 : 0)) : -1,
     (unsigned)t.loopHz, t.status ? t.status : "");
   return (n > 0 && (size_t)n < size) ? n : -1;
 }
