@@ -161,7 +161,7 @@ def main():
         'valem já.', 8.5, 'SB', HexColor('#c0392b'))
 
     # ---------------------------------------------------------------- conectores na placa
-    y_con = H - 330
+    y_con = H - 315
     txt(c, W / 2, y_con - 92, 'Conectores vistos de cima. O J2 fica na borda de TRÁS da placa; o J3 logo à frente dele, '
         'do lado esquerdo.', 7.5, 'S', HexColor('#666666'), 'c')
 
@@ -173,17 +173,25 @@ def main():
     # ---------------------------------------------------------------- HC-SR04 -> J2
     sb = hcsr04(c, 262, y_con + 140, 'SONAR DE BAIXO', 'altura - virado para o CHÃO')
     sf = hcsr04(c, 412, y_con + 140, 'SONAR DA FRENTE', 'desvio - virado para o NARIZ')
-    lig_b = {'Vcc': '6', 'Trig': '3', 'Echo': '2', 'Gnd': '1'}
-    lig_f = {'Vcc': '6', 'Trig': '5', 'Echo': '4', 'Gnd': '1'}
-    for son, lig, dx in ((sb, lig_b, -6), (sf, lig_f, 6)):
-        for nome, num in lig.items():
+    # O J2 so tem UM 5 V e UM GND. O sonar da frente pega o GND no J3 pino 4 (vazio com o IR
+    # desligado) e o 5 V na perna OUT+ do MT3608 (solda): nenhum fio precisa de emenda.
+    out5 = (W - 78, y_con + 52)
+    c.setFillColor(HexColor('#2d6a4f'))
+    c.roundRect(out5[0] - 34, out5[1] - 12, 68, 24, 3, stroke=0, fill=1)
+    txt(c, out5[0], out5[1] + 1, 'MT3608', 7.5, 'SB', white, 'c')
+    txt(c, out5[0], out5[1] - 8, 'perna OUT+', 7, 'S', white, 'c')
+    txt(c, out5[0], out5[1] - 24, '(5 V, soldar)', 7, 'S', HexColor('#555555'), 'c')
+    lig_b = {'Vcc': j2['6'], 'Trig': j2['3'], 'Echo': j2['2'], 'Gnd': j2['1']}
+    lig_f = {'Vcc': (out5[0], out5[1] - 34), 'Trig': j2['5'], 'Echo': j2['4'], 'Gnd': j3['4']}
+    for son, lig in ((sb, lig_b), (sf, lig_f)):
+        for nome, (bx, by) in lig.items():
             x, yy, tipo = son[nome]
-            bx, by = j2[num]
-            fio(c, (x, yy), (bx, by + 22), tipo, meio=yy - 45)
+            alvo = (bx, by + 46) if (bx, by) == lig_f.get('Vcc') else (bx, by + 22)
+            fio(c, (x, yy), alvo, tipo, meio=yy - 45)
 
     # ---------------------------------------------------------------- FC-51 -> J3
-    fe = fc51(c, 60, y_con + 150, 'IR ESQUERDO')
-    fd = fc51(c, 150, y_con + 150, 'IR DIREITO')
+    fe = fc51(c, 60, y_con + 128, 'IR ESQUERDO')
+    fd = fc51(c, 150, y_con + 128, 'IR DIREITO')
     for f, out in ((fe, '2'), (fd, '3')):
         for nome, num in (('VCC', '1'), ('GND', '4'), ('OUT', out)):
             x, yy, tipo = f[nome]
@@ -196,7 +204,7 @@ def main():
     y -= 8
     linhas = [
         ('Sonar de BAIXO', 'Vcc', 'J2 pino 6', 'Gnd', 'J2 pino 1', 'Trig', 'J2 pino 3', 'Echo', 'J2 pino 2'),
-        ('Sonar da FRENTE', 'Vcc', 'J2 pino 6', 'Gnd', 'J2 pino 1', 'Trig', 'J2 pino 5', 'Echo', 'J2 pino 4'),
+        ('Sonar da FRENTE', 'Vcc', 'OUT+ MT3608', 'Gnd', 'J3 pino 4', 'Trig', 'J2 pino 5', 'Echo', 'J2 pino 4'),
         ('IR ESQUERDO', 'VCC', 'J3 pino 1', 'GND', 'J3 pino 4', 'OUT', 'J3 pino 2', '', ''),
         ('IR DIREITO', 'VCC', 'J3 pino 1', 'GND', 'J3 pino 4', 'OUT', 'J3 pino 3', '', ''),
     ]
@@ -212,11 +220,14 @@ def main():
                 txt(c, xs[1 + 2 * k], y, ln[1 + 2 * k], 9, 'SB')
                 txt(c, xs[2 + 2 * k], y, '-> ' + ln[2 + 2 * k], 9)
 
-    y -= 30
+    y -= 26
     txt(c, 40, y, 'Atenção', 12, 'SB', VERDE)
     avisos = [
-        'O J2 tem UM pino de 5 V (6) e UM de GND (1) para os DOIS sonares: emende os dois fios Vcc num só '
-        '(e os dois Gnd), em Y, com solda e termo-retrátil. O mesmo no J3: os dois VCC no pino 1 e os dois GND no 4.',
+        'O J2 tem só UM 5 V (pino 6) e UM GND (pino 1), e eles ficam com o sonar de BAIXO. O da FRENTE pega o GND '
+        'no J3 pino 4 (vazio: o IR está desligado; é o mesmo GND) e o 5 V na perna OUT+ do MT3608: corte o conector '
+        'da ponta do fio Vcc, descasque 3 mm, enrole na perna OUT+ e solde. NÃO use a IN+ (é a bateria direto).',
+        'Sem solda nenhuma: emende os dois fios Vcc num só em Y (descasque, torça com um jumper macho-fêmea e passe '
+        'fita isolante bem apertada) e espete no J2 pino 6. Funciona, mas solta com a vibração: a solda é melhor.',
         'O ECHO vai DIRETO no J2: o divisor de 5 V para 3,3 V (1k/2k) já está na placa.',
         'Nunca inverta Vcc e Gnd: o sensor queima na hora. Ligue tudo com a bateria DESCONECTADA.',
         'O FC-51 vai no 3,3 V (pino 1 do J3), NUNCA no 5 V: a saída dele sai no nível do VCC.',
@@ -229,7 +240,7 @@ def main():
         y += 11.5
 
     # ---------------------------------------------------------------- PIR
-    y -= 30
+    y -= 22
     c.setStrokeColor(HexColor('#c0392b'))
     c.setLineWidth(1.4)
     c.roundRect(40, y - 136, W - 80, 146, 6, stroke=1, fill=0)
@@ -252,7 +263,7 @@ def main():
             yy -= 11.5
         yy -= 2
 
-    txt(c, 40, 30, 'Gerado por kicad/ligacao_sensores.py a partir da placa (drone.kicad_pcb).', 7,
+    txt(c, 40, 14, 'Gerado por kicad/ligacao_sensores.py a partir da placa (drone.kicad_pcb).', 7,
         'S', HexColor('#888888'))
     c.save()
     print('salvo:', saida)
