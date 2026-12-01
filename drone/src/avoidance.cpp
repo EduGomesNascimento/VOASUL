@@ -29,7 +29,7 @@ void Avoidance::apply(const Rangefinders &rf, float &rollSp, float &pitchSp, flo
   if (rf.irRight && !rf.irLeft)  wantSide = -AVOID_IR_TILT_DEG;   // foge para a esquerda
   // Os dois ao mesmo tempo (corredor estreito): nao ha lado bom, nao desvia.
 
-  // Rampa de 5 graus/s: o IR e digital e liga/desliga de uma vez.
+  // Rampa de 50 graus/s: o IR e digital e liga/desliga de uma vez.
   // Aplicar o degrau direto no setpoint daria um solavanco no drone.
   const float rate = 5.0f * dt * 10.0f;
   _frontRamp += constrain(wantFront - _frontRamp, -rate, rate);

@@ -57,13 +57,17 @@ void platPwmAttach(uint8_t pin) {
 #endif
 }
 
+#if PLATFORM_HOST
+uint16_t platHostPwm[64];
+#endif
+
 void platPwmWrite(uint8_t pin, uint16_t duty) {
 #if PLATFORM_PICO
   analogWrite(pin, duty);
 #elif PLATFORM_ESP32
   ledcWrite(pin, duty);
 #else
-  (void)pin; (void)duty;
+  if (pin < 64) platHostPwm[pin] = duty;
 #endif
 }
 
@@ -109,6 +113,14 @@ void platAdcBegin(uint8_t pin) {
 }
 
 // ---------------------------------------------------------------- LED
+
+uint32_t platAdcReadMv(uint8_t pin) {
+#if PLATFORM_ESP32
+  return analogReadMilliVolts(pin);
+#else
+  return (uint32_t)(analogRead(pin) * (VBAT_ADC_FULLSCALE_MV / VBAT_ADC_MAX) + 0.5f);
+#endif
+}
 
 void platLedBegin() {
 #if !PLATFORM_HOST

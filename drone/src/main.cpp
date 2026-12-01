@@ -62,6 +62,9 @@ static float altTarget = 0;
 static bool  altHoldPrev = false;
 static uint32_t landStartMs = 0;
 static uint32_t tiltBadMs = 0;
+static float    lastThrottle = 0;      // throttle comum mandado ao mixer no ultimo passo
+static uint32_t groundSinceMs = 0;     // pouso: desde quando parece estar no chao
+static uint32_t sonarRenteMs = 0;      // pouso: ultima leitura do sonar rente ao chao (< 8 cm)
 static volatile uint16_t loopHz = 0;
 
 // ---------------------------------------------------------------- utilidades
@@ -179,6 +182,20 @@ static void flightInit() {
 
 static void resetControllers();
 
+// Entra no pouso automatico. No modo manual o hoverThrottle nao foi aprendido (fica no
+// 0,50 do armar); partir dele faria o drone despencar ate o PID compensar. O throttle
+// que o piloto estava usando e uma estimativa muito melhor do de pairar.
+static void iniciaPouso(const ControlInput &cmd, const char *msg) {
+  if (!cmd.altHold && lastThrottle > 0.20f) {
+    hoverThrottle = constrain(lastThrottle * ahrs.tiltCos, 0.20f, 0.85f);
+  }
+  pidAltVz.reset();
+  landStartMs = millis();
+  groundSinceMs = 0;
+  sonarRenteMs = 0;
+  setState(ST_LANDING, msg);
+}
+
 static void runControl(const ControlInput &cmd, float dt) {
   // ---- partida suave ----
   // Enquanto os motores sobem de 0 ate o idle, o drone esta no chao e as
@@ -277,6 +294,7 @@ static void runControl(const ControlInput &cmd, float dt) {
   throttle /= ahrs.tiltCos;
   throttle = constrain(throttle, 0.0f, MOTOR_MAX);
 
+  lastThrottle = throttle;
   motors.mix(throttle, uRoll, uPitch, uYaw, dt);
   altHoldPrev = cmd.altHold && !landing;
 }
@@ -316,15 +334,18 @@ static void flightStep() {
   if (state == ST_FATAL) { motors.setEnabled(false); return; }
 
   // --- sensores ---
+  // Uma leitura perdida acontece (ruido no I2C); perder o IMU em voo nao tem recuperacao.
+  // So conta falhas SEGUIDAS: 20 em sequencia = 50 ms sem giroscopio. Antes o contador
+  // nunca zerava, e 20 falhas isoladas espalhadas pelo voo cortavam os motores no ar.
+  static uint8_t imuFails = 0;
   if (!imu.read()) {
-    // Uma leitura perdida acontece; perder o IMU em voo nao tem recuperacao.
-    static uint8_t fails = 0;
-    if (++fails > 20) {
+    if (++imuFails > 20) {
       motors.setEnabled(false);
       setState(ST_FATAL, "IMU parou de responder");
     }
     return;
   }
+  imuFails = 0;
 
   ahrs.update(imu.gx, imu.gy, imu.gz, imu.ax, imu.ay, imu.az, dt);
 
@@ -380,9 +401,12 @@ static void flightStep() {
         } else {
           altEst.reset();
           if (baroOk) baro.zero();
-          hoverThrottle = 0.50f;
+          // hoverThrottle NAO volta para 0,50 aqui: o valor aprendido no voo anterior
+          // (mesma bateria, mesmo drone) e muito melhor que o chute, e e ele que faz a
+          // decolagem em ALT HOLD responder logo. So o boot comeca do 0,50.
           motors.setEnabled(true);
           motors.armStart();
+          tiltBadMs = 0;
           setState(ST_ARMED, "subindo os motores...");
         }
       }
@@ -393,14 +417,11 @@ static void flightStep() {
         motors.setEnabled(false);
         setState(ST_DISARMED, "desarmado pelo piloto");
       } else if (!link) {
-        landStartMs = millis();
-        setState(ST_LANDING, "sinal perdido - pousando sozinho");
+        iniciaPouso(cmd, "sinal perdido - pousando sozinho");
       } else if (batt.critical) {
-        landStartMs = millis();
-        setState(ST_LANDING, "bateria critica - pousando sozinho");
+        iniciaPouso(cmd, "bateria critica - pousando sozinho");
       } else if (cmd.land) {
-        landStartMs = millis();
-        setState(ST_LANDING, "pousando (botao POUSAR)");
+        iniciaPouso(cmd, "pousando (botao POUSAR)");
       } else if (tiltDeg > 70.0f) {
         // Capotou. Manter os motores girando so quebra helice e queima motor.
         if (tiltBadMs == 0) tiltBadMs = millis();
@@ -421,19 +442,56 @@ static void flightStep() {
       }
       break;
 
-    case ST_LANDING:
+    case ST_LANDING: {
       // Sai do pouso automatico se o piloto voltar e desarmar.
       if (link && !cmd.arm) {
         motors.setEnabled(false);
         setState(ST_DISARMED, "desarmado pelo piloto");
         break;
       }
-      if ((range.groundValid && range.groundDistance < 0.12f) ||
-          (millis() - landStartMs > (range.groundValid ? 8000u : 10000u))) {   // sem sonar: ate 3,5 m
+      // Capotou no pouso: corta igual ao voo normal.
+      if (tiltDeg > 70.0f) {
+        if (tiltBadMs == 0) tiltBadMs = millis();
+        if (millis() - tiltBadMs > 400) {
+          motors.setEnabled(false);
+          setState(ST_DISARMED, "inclinacao excessiva - motores cortados");
+          break;
+        }
+      } else {
+        tiltBadMs = 0;
+      }
+      // Encostou no chao: a descida pede -0,35 m/s mas o drone nao desce mais, e o
+      // controle ja baixou o throttle bem abaixo do de pairar. Vale com ou sem sonar e
+      // de qualquer altura (antes, sem sonar, cortava por TEMPO: 10 s a 0,35 m/s = 3,5 m;
+      // mais alto que isso o drone desligava no ar).
+      const bool comMedida = range.groundValid || altEst.usingSonar || baroOk;
+      const bool parado = altEst.velocity > -0.10f && altEst.velocity < 0.25f;
+      const bool semForca = lastThrottle < hoverThrottle - 0.06f;
+      if (comMedida && parado && semForca) {
+        if (groundSinceMs == 0) groundSinceMs = millis();
+      } else {
+        groundSinceMs = 0;
+      }
+      const uint32_t emPouso = millis() - landStartMs;
+      // Sonar quase no chao (o HC-SR04 fica a ~2-3 cm do chao com o drone pousado). Com
+      // 12 cm, como era, o drone era desligado ainda no ar e caia esses 12 cm.
+      // O HC-SR04 nao mede abaixo de ~3 cm: rente ao chao a leitura some. "Estava a menos de
+      // 8 cm e parou de medir" e toque (no pior caso o drone esta a 3 cm do chao).
+      if (range.groundValid && range.groundDistance < 0.08f) sonarRenteMs = millis();
+      const bool sumiuRente = sonarRenteMs != 0 && !range.groundValid &&
+                              millis() - sonarRenteMs > 150 && millis() - sonarRenteMs < 1500;
+      const bool tocouSonar = emPouso > 300 &&
+                              ((range.groundValid && range.groundDistance < 0.06f) || sumiuRente);
+      const bool tocou = groundSinceMs != 0 && millis() - groundSinceMs > 800;
+      // Teto de seguranca: com medida, 60 s (desce 20 m a 0,35 m/s); sem nenhuma medida
+      // de altura, a rampa cega leva o throttle a zero em 4 s e corta aos 6 s.
+      const bool estourou = emPouso > (comMedida ? 60000u : 6000u);
+      if (tocouSonar || tocou || estourou) {
         motors.setEnabled(false);
-        setState(ST_DISARMED, "pousado - desarmado");
+        setState(ST_DISARMED, estourou ? "pouso: tempo esgotado - desarmado" : "pousado - desarmado");
       }
       break;
+    }
 
     default:
       break;

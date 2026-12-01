@@ -14,8 +14,8 @@ void Battery::update() {
   _lastMs = now;
 
   uint32_t acc = 0;
-  for (uint8_t i = 0; i < 8; i++) acc += analogRead(PIN_VBAT);
-  const float mv = (acc / 8.0f) * (VBAT_ADC_FULLSCALE_MV / VBAT_ADC_MAX);
+  for (uint8_t i = 0; i < 8; i++) acc += platAdcReadMv(PIN_VBAT);
+  const float mv = acc / 8.0f;
 
   const float divider = (VBAT_DIV_R1 + VBAT_DIV_R2) / VBAT_DIV_R2;
   const float v = (mv / 1000.0f) * divider * VBAT_ADC_SCALE;
@@ -29,10 +29,10 @@ void Battery::update() {
   // tensao instantaneamente; cortar o voo por causa de uma rajada de throttle
   // seria pior do que a bateria fraca.
   if (voltage < VBAT_CRITICAL_V) {
-    if (_lowSinceMs == 0) _lowSinceMs = now;
+    if (!_low) { _low = true; _lowSinceMs = now; }
     critical = (now - _lowSinceMs) > 2000;
   } else {
-    _lowSinceMs = 0;
+    _low = false;
     critical = false;
   }
 }

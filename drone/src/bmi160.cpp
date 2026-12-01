@@ -114,11 +114,19 @@ bool BMI160::calibrate(uint16_t samples) {
   gyOff = sgy / got;
   gzOff = sgz / got;
 
-  // No acelerometro so tiramos o desvio horizontal. O eixo Z tem de continuar
-  // marcando 1 g, senao o AHRS perde a referencia de gravidade.
-  axOff = sax / got;
-  ayOff = say / got;
-  azOff = (saz / got) - 1.0f;
+  // No acelerometro so tiramos o desvio horizontal, e SO se for pequeno. O calibrar do
+  // boot nao sabe se o drone esta nivelado: 0,05 g (~3 graus) e erro de fabrica do sensor;
+  // mais que isso e o drone ligado inclinado (mesa torta, na mao), e "zerar" isso faria o
+  // horizonte ficar torto -- o drone armaria inclinado e voaria derivando para o lado.
+  const float mx = sax / got, my = say / got;
+  if (fabsf(mx) < 0.05f && fabsf(my) < 0.05f) {
+    axOff = mx;
+    ayOff = my;
+    azOff = (saz / got) - 1.0f;   // o eixo Z continua marcando 1 g
+  } else {
+    Serial.printf("[BMI160] drone inclinado no boot (%.2f / %.2f g): nivel NAO calibrado. "
+                  "Ligue com ele nivelado.\n", mx, my);
+  }
 
   Serial.printf("[BMI160] offsets giro: %.2f %.2f %.2f dps | acel: %.3f %.3f %.3f g\n",
                 gxOff, gyOff, gzOff, axOff, ayOff, azOff);

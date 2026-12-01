@@ -17,4 +17,5 @@ private:
   bool     _init = false;
   uint32_t _lastMs = 0;
   uint32_t _lowSinceMs = 0;
+  bool     _low = false;     // abaixo do critico desde _lowSinceMs (0 ms e um instante valido)
 };

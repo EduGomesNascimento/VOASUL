@@ -3,6 +3,7 @@
 #include "platform.h"
 #include "websocket.h"
 #include "webui.h"
+#include "protocol.h"
 
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -23,7 +24,8 @@ static void onWsText(const char *line) {
 static plat_lock_t   gRadioMux;
 static char          gRadioBuf[96];
 static volatile bool gRadioNovo = false;
-static uint8_t       gTerraMac[6];
+static uint8_t       gTerraMac[6];          // quem mandou o ultimo comando (callback)
+static uint8_t       gPeerMac[6];           // a terra cadastrada como peer (so a tarefa de rede)
 static bool          gTerraConhecida = false;
 
 #if PLATFORM_ESP32
@@ -51,14 +53,16 @@ static void radioEnvia(const char *json) {
   platLock(gRadioMux);
   memcpy(mac, gTerraMac, 6);
   platUnlock(gRadioMux);
-  if (!gTerraConhecida || memcmp(mac, gTerraMac, 6) != 0) {
-    if (gTerraConhecida) esp_now_del_peer(gTerraMac);
+  // Compara com o peer JA cadastrado (gPeerMac), nao com gTerraMac: o callback sobrescreve
+  // gTerraMac, entao a comparacao antiga era sempre igual e uma terra nova nunca virava peer.
+  if (!gTerraConhecida || memcmp(mac, gPeerMac, 6) != 0) {
+    if (gTerraConhecida) esp_now_del_peer(gPeerMac);
     esp_now_peer_info_t peer = {};
     memcpy(peer.peer_addr, mac, 6);
     peer.channel = WIFI_CHANNEL;
     peer.ifidx = WIFI_IF_AP;          // o drone so tem o AP ligado
     gTerraConhecida = esp_now_add_peer(&peer) == ESP_OK;
-    memcpy(gTerraMac, mac, 6);
+    memcpy(gPeerMac, mac, 6);
   }
   char buf[260];
   const int n = snprintf(buf, sizeof(buf), TELE_ID "%s", json);
@@ -135,35 +139,11 @@ bool Receiver::radioActive() const {
 }
 
 void Receiver::handlePacket(const char *line, bool fromRadio) {
-  if (line[0] != 'C' || line[1] != ',') return;
   // Dois controles ao mesmo tempo brigariam: enquanto a terra manda, o celular direto so assiste.
   if (!fromRadio && radioActive()) return;
-
-  float v[4] = {0, 0, 0, 0};
-  const char *p = line + 2;
-  char *end;
-
-  for (uint8_t i = 0; i < 4; i++) {
-    v[i] = strtof(p, &end);
-    if (end == p) return;              // pacote truncado: descarta inteiro
-    p = (*end == ',') ? end + 1 : end;
-  }
-  const long flags = strtol(p, &end, 10);
-  if (end == p) return;
-
-  cmd.roll     = constrain(v[0], -1.0f, 1.0f);
-  cmd.pitch    = constrain(v[1], -1.0f, 1.0f);
-  cmd.yaw      = constrain(v[2], -1.0f, 1.0f);
-  cmd.throttle = constrain(v[3],  0.0f, 1.0f);
-  cmd.arm      = flags & 1;
-  cmd.altHold  = flags & 2;
-  cmd.avoid    = flags & 4;
-  cmd.land     = flags & 8;
-  if (fromRadio) _lastRadioMs = millis();
-
-  // So marca o link como vivo depois de um pacote inteiro e valido: lixo na
-  // rede nao pode segurar o failsafe.
-  cmd.lastPacketMs = millis();
+  // parseCommand (protocol.cpp) descarta pacote truncado, nan/inf e flags absurdas, e so
+  // entao marca o link como vivo.
+  if (parseCommand(line, cmd, millis()) && fromRadio) _lastRadioMs = millis();
 }
 
 void Receiver::poll() {
@@ -201,15 +181,8 @@ void Receiver::sendTelemetry(const Telemetry &t) {
   const bool terra = radioActive();
   if (gWs.clientCount() == 0 && !terra) return;
 
-  // So o que a pagina mostra: cabe com folga num pacote ESP-NOW (250 bytes).
-  // fr = distancia do sonar da frente (m, -1 = nada); ir = bit 1 esquerdo, bit 2 direito
   char buf[230];
-  snprintf(buf, sizeof(buf),
-    "{\"r\":%.1f,\"p\":%.1f,\"y\":%.0f,\"alt\":%.2f,\"vz\":%.2f,\"vb\":%.2f,"
-    "\"armed\":%d,\"snr\":%d,\"fr\":%.2f,\"ir\":%d,\"hz\":%u,\"st\":\"%.48s\"}",
-    t.roll, t.pitch, t.yaw, t.altitude, t.verticalSpeed, t.vbat,
-    t.armed ? 1 : 0, t.usingSonar ? 1 : 0, t.front, (t.irL ? 1 : 0) | (t.irR ? 2 : 0),
-    t.loopHz, t.status);
+  if (formatTelemetry(buf, sizeof(buf), t) < 0) return;
 
   if (gWs.clientCount()) gWs.broadcast(buf);
 #if PLATFORM_ESP32

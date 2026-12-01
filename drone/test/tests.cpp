@@ -85,8 +85,11 @@ int main() {
     near("roll+ diferencial esquerda-direita = 2*u", m.out[FL] - m.out[FR], 0.20f, 1e-3f);
 
     m.mix(0.50f, 0, 0.10f, 0, DTBIG);
-    check("pitch+ (nariz cima) acelera os motores TRASEIROS",
-          m.out[RR] > m.out[FR] && m.out[RL] > m.out[FL]);
+    // Nariz para cima = mais empuxo na FRENTE (a frente sobe). Ate a revisao de
+    // dez/2026 este teste afirmava o contrario e o mixer seguia: a malha de pitch
+    // ficava com realimentacao positiva. O simulador (test/sim) pega isso em voo.
+    check("pitch+ (nariz cima) acelera os motores DIANTEIROS",
+          m.out[FR] > m.out[RR] && m.out[FL] > m.out[RL]);
 
     m.mix(0.50f, 0, 0, 0.10f, DTBIG);
     check("yaw+ (direita) acelera os motores ANTI-HORARIOS (FR e RL)",

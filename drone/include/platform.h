@@ -74,6 +74,13 @@ TwoWire *platI2C2Begin(uint8_t sda, uint8_t scl, uint32_t clockHz);
 
 // --------------------------------------------------------------- ADC
 void platAdcBegin(uint8_t pin);
+// Tensao no pino em mV. No ESP32 usa a leitura calibrada de fabrica (eFuse): o ADC dele
+// nao e linear, e a conta crua contagens*3300/4095 erra mais de 0,1 V na bateria.
+uint32_t platAdcReadMv(uint8_t pin);
+#if PLATFORM_HOST
+// So nos testes do PC: ultimo duty escrito em cada pino de PWM (o simulador le daqui).
+extern uint16_t platHostPwm[64];
+#endif
 
 // --------------------------------------------------------------- LED
 // No Pico W o LED da placa fica pendurado no chip de WiFi: so pode ser

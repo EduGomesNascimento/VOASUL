@@ -11,6 +11,8 @@
   #include "board_pico.h"
 #elif PLATFORM_ESP32
   #include "board_esp32.h"
+#elif defined(SIM_PINOS_ESP32)
+  #include "board_esp32.h"   // simulador do PC (test/sim): pinagem real do drone
 #else
   #include "board_host.h"
 #endif
@@ -151,7 +153,14 @@
 #define ALT_THROTTLE_SPAN  0.35f
 
 // ---------------------------------------------------------------- AHRS
-#define AHRS_MAHONY_KP     1.5f
+// Peso do acelerometro no horizonte artificial (rad/s por unidade de erro). Era 1,5:
+// numa manobra (drone acelerando para o lado) o acelerometro mede a aceleracao junto com
+// a gravidade, e com peso alto o horizonte ia para "nivelado" -- o simulador (test/sim)
+// mostrou 14 graus de inclinacao real pedindo 10. Com 0,5 o erro some e entra menos
+// vibracao; o giroscopio calibrado no boot segura o resto.
+#ifndef AHRS_MAHONY_KP
+#define AHRS_MAHONY_KP     0.5f
+#endif
 #define AHRS_MAHONY_KI     0.005f
 
 // ---------------------------------------------------------------- OBSTACULOS

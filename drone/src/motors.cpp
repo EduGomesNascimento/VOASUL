@@ -106,11 +106,16 @@ void Motors::mix(float throttle, float roll, float pitch, float yaw, float dt) {
   }
   _thrPrev = throttle;
 
+  // Sinais (convencao do ahrs.h):
+  //   roll  > 0 (inclinar p/ DIREITA)  -> mais empuxo na ESQUERDA (RL, FL)
+  //   pitch > 0 (nariz p/ CIMA)        -> mais empuxo na FRENTE   (FR, FL)
+  //   yaw   > 0 (girar p/ DIREITA)     -> mais rotacao nos ANTI-HORARIOS (FR, RL):
+  //                                       a reacao deles gira o corpo no sentido horario
   float m[4];
-  m[0] = throttle - roll - pitch + yaw;   // FR, anti-horario
-  m[1] = throttle - roll + pitch - yaw;   // RR, horario
-  m[2] = throttle + roll + pitch + yaw;   // RL, anti-horario
-  m[3] = throttle + roll - pitch - yaw;   // FL, horario
+  m[0] = throttle - roll + pitch + yaw;   // FR, anti-horario
+  m[1] = throttle - roll - pitch - yaw;   // RR, horario
+  m[2] = throttle + roll - pitch + yaw;   // RL, anti-horario
+  m[3] = throttle + roll + pitch - yaw;   // FL, horario
 
   // Dessaturacao: se algum motor estourou o teto, baixa os quatro pelo mesmo
   // tanto. Preserva a diferenca entre eles, que e o que de fato controla a

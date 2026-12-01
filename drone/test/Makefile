@@ -25,7 +25,7 @@ SYNTAX_SRC := ../src/bmi160.cpp ../src/bmp280.cpp ../src/ahrs.cpp ../src/pid.cpp
               ../src/avoidance.cpp ../src/battery.cpp ../src/sha1.cpp \
               ../src/websocket.cpp ../src/platform.cpp ../src/opticalflow.cpp ../src/main.cpp
 
-.PHONY: all check syntax flowhw clean
+.PHONY: all check syntax flowhw clean sim sim_asan
 all: check
 
 check: tests flowhw
@@ -44,5 +44,26 @@ syntax:
 	$(CXX) $(CXXFLAGS) -fsyntax-only $(SYNTAX_SRC)
 	@echo "sintaxe ok"
 
+# Simulador SIL: o firmware inteiro (main.cpp + drivers) contra um drone simulado.
+#   make sim            -> todos os cenarios, 12 sementes cada (Monte Carlo)
+#   ./sim_bin althold 3 -v   -> um cenario, com o Serial do firmware na tela
+SIM_SRC := sim/sim.cpp ../src/main.cpp ../src/bmi160.cpp ../src/bmp280.cpp ../src/ahrs.cpp \
+           ../src/pid.cpp ../src/motors.cpp ../src/rangefinder.cpp ../src/altitude.cpp \
+           ../src/avoidance.cpp ../src/battery.cpp ../src/platform.cpp ../src/opticalflow.cpp \
+           ../src/protocol.cpp
+SIM_FLAGS := -std=gnu++17 -g -Wall -Wextra -Wno-unused-parameter -DSIM_PINOS_ESP32 -DFLOW_HW_TEST \
+             -Isim -I../include
+
+sim_bin: $(SIM_SRC) sim/Arduino.h sim/Wire.h sim/SPI.h
+	$(CXX) $(SIM_FLAGS) -O2 -o $@ $(SIM_SRC)
+
+sim: sim_bin
+	./sim_bin 12
+
+# o mesmo, com AddressSanitizer + UndefinedBehaviorSanitizer (estouro de memoria, NaN em int...)
+sim_asan: $(SIM_SRC)
+	$(CXX) $(SIM_FLAGS) -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -o sim_asan_bin $(SIM_SRC)
+	./sim_asan_bin 2
+
 clean:
-	rm -f tests flowhw_bin
+	rm -f tests flowhw_bin sim_bin sim_asan_bin
