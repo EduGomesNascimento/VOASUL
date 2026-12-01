@@ -70,10 +70,15 @@ para a internet antes de tocar nele. A página só aceita voltar para `https://v
 | | |
 |---|---|
 | Canal | 1 (fixo, `WIFI_CHANNEL` em `include/config.h`), o mesmo nos dois |
-| Comando | o texto `C,roll,pitch,yaw,throttle,flags` com o prefixo `VS1:`, 50 por segundo |
-| Telemetria | JSON com o prefixo `VT1:`, 10 por segundo, abaixo de 250 bytes por pacote |
-| Endereço | antes de ouvir o drone, a terra manda em broadcast; depois manda direto para o MAC do drone, e o rádio confirma e repete o pacote perdido |
-| Código | terra: `src/terra/terra.cpp` (reaproveita o `websocket.cpp` e a página `webui.h`); drone: `src/receiver.cpp` |
+| Rotas | **duas ao mesmo tempo**: N = ESP-NOW normal (1 Mbps, interface AP) e L = ESP-NOW **Long Range** (250 kbps, interface STA, alcança bem mais). Lógica em `include/rotas.h` |
+| Quadro | prefixo + rota + `S<sequência>:` + texto. Comando: `VS2:NS1234:C,roll,pitch,yaw,throttle,flags` (50/s). Telemetria: `VT2:LS88:{json}` (10/s, até 250 bytes) |
+| Escolha | manda pela rota principal; 1 em cada 5 também pela outra (para medir); se o último falhou, a rota emudeceu ou entrega menos de 80%, vai pelas duas. A longa vira principal quando a normal cai abaixo de 60% e a longa está 20 pontos melhor (ou a normal emudece); volta para a normal quando ela passa de 85% |
+| Sequência | quem recebe descarta cópia (a mesma sequência pela outra rota) e pacote atrasado: um "armar" velho nunca chega depois de um "desarmar" |
+| Endereço | antes de ouvir o drone, a terra manda em broadcast pela rota normal; depois, direto (o rádio confirma e repete). O drone manda `VH2:<MAC da STA>` 1 vez por segundo para a terra abrir a rota longa |
+| Versão | terra e drone precisam estar gravados com a mesma versão (`VS2`). Desligar a rota longa: `RADIO_LONGO_ALCANCE 0` em `include/config.h` |
+| Teste | `cd test && make rotas`: rádio simulado com perda (normal morre, interferência de 70%, as duas com 30%, longa inexistente) |
+| Código | terra: `src/terra/terra.cpp`; drone: `src/receiver.cpp`; rotas: `include/rotas.h` |
 
-**Para testar o alcance:** o Serial da terra mostra a cada 0,5 s quantos comandos foram e quantas
-telemetrias voltaram. Comparando os dois números a cada 10 m, sai a taxa de perda de pacotes.
+**Para testar o alcance:** o Serial da terra (GRAVAR.bat opção 7) mostra a cada 0,5 s quantos
+comandos foram, quantas telemetrias voltaram (e quantas pela rota longa), a rota principal e a
+entrega de cada rota. O topo da página mostra "rádio 98%" ou "LONGO ALCANCE 91%". Comparando os dois números a cada 10 m, sai a taxa de perda de pacotes.

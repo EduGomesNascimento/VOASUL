@@ -29,7 +29,7 @@ from reportlab.pdfgen import canvas
 AQUI = os.path.dirname(os.path.abspath(__file__))
 DRONE = os.path.abspath(os.path.join(AQUI, '..', '..'))
 SITE = os.path.abspath(os.path.join(DRONE, '..'))
-SAIDA = os.path.join(AQUI, 'MANUAL_VS1_ESQUEMARIO.pdf')
+SAIDA = os.path.join(AQUI, 'MANUAL_VS1_USO_E_SERVICO.pdf')
 ESQUEMA_PDF = os.path.join(DRONE, 'docs', 'esquema.pdf')
 COMPONENTES_PDF = os.path.join(DRONE, 'kicad', 'saidas', 'componentes_pagina.pdf')
 COBRE_PDF = os.path.join(DRONE, 'kicad', 'saidas', 'transferencia_B_Cu.pdf')
@@ -166,8 +166,8 @@ def nova_pagina(c, titulo_indice=None, furos=True):
     n = len(PAGINAS)
     if n > 1:
         maquina(c, W / 2, 22, f'- {n} -', 10, alinha='centro')
-        maquina(c, ML, 22, 'VOASUL · VS-1 · ESQUEMÁRIO E MANUAL DE SERVIÇO', 6.8, 'Tipo')
-        maquina(c, W - MR, 22, '1ª EDIÇÃO · DEZ 2026', 6.8, 'Tipo', alinha='dir')
+        maquina(c, ML, 22, 'VOASUL · VS-1 · MANUAL DE USO E SERVIÇO', 6.8, 'Tipo')
+        maquina(c, W - MR, 22, '2ª EDIÇÃO · DEZ 2026', 6.8, 'Tipo', alinha='dir')
 
 
 # =============================================================== tabela "de tipografia"
@@ -356,11 +356,12 @@ def capa(c):
     c.restoreState()
     c.setFillColor(TINTA)
     c.setFont('SerifaN', 30)
-    c.drawRightString(W - 64, H - 92, 'ESQUEMÁRIO')
+    c.drawRightString(W - 64, H - 92, 'MANUAL DE USO')
+    c.drawRightString(W - 64, H - 124, 'E SERVIÇO')
     c.setFont('SerifaN', 21)
-    c.drawRightString(W - 64, H - 120, 'QUADRICÓPTERO VS-1')
+    c.drawRightString(W - 64, H - 152, 'QUADRICÓPTERO VS-1')
     c.setFont('Serifa', 12)
-    c.drawRightString(W - 64, H - 142, 'e Manual de Montagem, Ajuste e Serviço')
+    c.drawRightString(W - 64, H - 174, 'Uso, Esquemário, Especificações e Listagem do Programa')
     # faixa preta com a marca
     c.setFillColor(Color(0.06, 0.06, 0.06))
     c.rect(W * 0.40, H * 0.255, W * 0.60, H * 0.21, stroke=0, fill=1)
@@ -374,7 +375,7 @@ def capa(c):
     c.drawRightString(W - 40, H * 0.175, 'Literatura Técnica')
     c.setFont('Tipo', 8)
     c.drawString(64, 52, 'ESP32 . BMI160 . BMP280 . HC-SR04 x2 . FC-51 x2 . PMW3901 (opc.) . ESP-NOW')
-    c.drawString(64, 40, 'Esquema rev. B  .  Firmware de 01/12/2026  .  1a edicao')
+    c.drawString(64, 40, 'Esquema rev. B  .  Firmware de 01/12/2026  .  2a edicao: uso + servico + listagem')
 
 
 def expediente(c):
@@ -389,7 +390,7 @@ def expediente(c):
         maquina(c, W * 0.30, y, l, 9.5, 'Tipo')
         y -= 14
     y = 150
-    for l in ['1a EDIÇÃO', '1a IMPRESSÃO', 'DEZEMBRO - 2026', '(esquema rev. B)']:
+    for l in ['2a EDIÇÃO', '1a IMPRESSÃO', 'DEZEMBRO - 2026', '(esquema rev. B)']:
         maquina(c, W * 0.66, y, l, 9.5, 'Tipo')
         y -= 14
 
@@ -405,22 +406,24 @@ def apresentacao(c):
     for l in ['A primeira letra (V) indica a marca VoaSul.',
               'A segunda letra (S) indica a categoria do aparelho: sistema de voo.',
               'O algarismo (1) indica a primeira versão da placa, de face única e Ø 97 mm.',
-              'O prefixo VS1: é o mesmo que viaja em cada pacote de rádio (ver pág. 10).']:
+              'O prefixo VS1: é o mesmo que viaja em cada pacote de rádio (ver Protocolo de comunicação).']:
         y = texto(c, x + 10, y, l, lar - 10, 9.6)
     y -= 8
     y = titulo(c, x, y, 'APRESENTAÇÃO:', 10.5)
-    y = texto(c, x, y, 'Neste esquemário reunimos o diagrama esquemático do VS-1, o guia da placa de '
-              'circuito impresso, as formas de onda, a lista de peças com os substitutos aceitos, o '
-              'roteiro de montagem em fases e o guia de pesquisa de defeitos. Tudo confere com o '
-              'firmware de 01/12/2026, que passou por 630 ensaios de voo simulado sem nenhuma falha '
-              '(pág. 20).', lar, 9.6)
+    y = texto(c, x, y, 'Este manual tem três partes. A PARTE I, de USO, é para quem vai pilotar: gravar, '
+              'ligar, a tela do celular, o teste dos motores, a segurança automática e a bateria. A PARTE '
+              'II, de SERVIÇO, é para o técnico: características, diagrama esquemático, guia da placa, '
+              'formas de onda, peças e substitutos, montagem em fases, defeitos, todos os parâmetros do '
+              'firmware e o protocolo de rádio. A PARTE III é a listagem completa do programa. Tudo '
+              'confere com o firmware de 01/12/2026, que passou por 690 ensaios de voo simulado sem '
+              'nenhuma falha.', lar, 9.6)
     y -= 4
     y = texto(c, x, y, 'O seu manuseio é bastante simples:-', lar, 9.6)
     for l in ['1o) Identificar a peça ou o sintoma (pelo índice, na página seguinte).',
               '2o) Na tabela de equivalência, localizar a referência (por exemplo, Q2, R13, J4) e o '
               'substituto aceito.',
               '3o) Os esquemas são divididos por bloco: potência, controle e sensores. Localizado o '
-              'bloco, fica fácil encontrar o ponto de medida e a tensão esperada (pág. 10).']:
+              'bloco, fica fácil encontrar o ponto de medida e a tensão esperada (Formas de onda).']:
         y = texto(c, x + 10, y, l, lar - 10, 9.6, recuo=26)
     y -= 4
     y = texto(c, x, y, 'Com mais este trabalho esperamos ir de encontro aos nossos montadores, bem como '
@@ -446,19 +449,23 @@ def indice_desenha(doc, pagina_idx):
     itens = [(t, i + 1) for i, t in enumerate(PAGINAS) if t]
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=(W, H))
-    x, lar = ML + 60, W - ML - MR - 120
-    y = titulo(c, x, H - MT - 10, 'ÍNDICE', 12)
-    y -= 6
-    for t, n in itens:
-        x1 = maquina(c, x, y, t, 10)
+    y0 = titulo(c, ML + 20, H - MT - 10, 'ÍNDICE', 12) - 4
+    porcol = (len(itens) + 1) // 2
+    lar = (W - ML - MR - 80) / 2
+    fs, entre = 8.8, min(19, (y0 - MB - 10) / porcol)
+    for k, (t, n) in enumerate(itens):
+        col, row = divmod(k, porcol)
+        x, y = ML + 20 + col * (lar + 40), y0 - row * entre
+        parte_ = t.startswith('PARTE')
+        fonte = 'TipoN' if parte_ else 'Maquina'
+        x1 = maquina(c, x, y, t.upper() if parte_ else t, fs, fonte)
         num = f'{n:>2}'
-        wn = pdfmetrics.stringWidth(num, 'Maquina', 10)
+        wn = pdfmetrics.stringWidth(num, 'Maquina', fs)
         pontos = ''
-        while pdfmetrics.stringWidth(pontos + ' .', 'Maquina', 10) < (x + lar - wn - 8) - x1 - 6:
+        while pdfmetrics.stringWidth(pontos + ' .', 'Maquina', fs) < (x + lar - wn - 8) - x1 - 6:
             pontos += ' .'
-        maquina(c, x1 + 4, y, pontos, 10, cor=Color(0.35, 0.33, 0.3))
-        maquina(c, x + lar, y, num, 10, alinha='dir')
-        y -= 19
+        maquina(c, x1 + 4, y, pontos, fs, cor=Color(0.35, 0.33, 0.3))
+        maquina(c, x + lar, y, num, fs, alinha='dir')
     carimbo(c, W - 170, 110, ['DEPTO. TÉCNICO', 'CONFERIDO', '01 DEZ 2026'], ang=-9, size=11)
     c.save()
     buf.seek(0)
@@ -480,7 +487,8 @@ def caracteristicas(c):
         ('Fluxo óptico', 'PMW3901 pela SPI, opcional: segura a posição de 8 cm a 2,5 m de altura'),
         ('Motores', '4 coreless 1020, MOSFET AO3400A, PWM de 20 kHz com 10 bits'),
         ('Alimentação', 'LiPo 1S 3,7 V 500 a 600 mAh, 25C ou mais; step-up MT3608 ajustado em 5,0 V'),
-        ('Rádio', 'ESP-NOW no canal 1 pela estação terra (ESP32-C3); 50 comandos/s, 10 telemetrias/s'),
+        ('Rádio', 'ESP-NOW no canal 1 pela estação terra (ESP32-C3), duas rotas: normal e longo alcance '
+                  '(LR 250 kbps), troca automática; 50 comandos/s, 10 telemetrias/s'),
         ('Pilotagem', 'Página no celular: rede VOASUL-TERRA, endereço 192.168.4.1'),
         ('Limites de voo', 'Inclinação 25 graus (10 para a frente com DESVIO); guinada 180 graus/s; '
                            'subida e descida 0,8 m/s em ALT HOLD'),
@@ -596,7 +604,7 @@ def pinagem(c):
         ('39 (VN)', 'IR direito', 'J3 pino 3', 'só entrada'),
         ('35', 'VBAT_ADC', 'meio de R9/R10', 'ADC1 (o ADC2 não lê com Wi-Fi)'),
         ('32/33/25/26', 'MISO/SCK/MOSI/CS', 'J4 (PMW3901)', 'opcional'),
-        ('2', 'LED', 'LED azul da placa', 'código de piscadas: pág. 14'),
+        ('2', 'LED', 'LED azul da placa', 'código de piscadas: ver Pilotando'),
     ]
     yb = tabela(c, ML, y, [('GPIO', 70), ('Sinal', 105), ('Vai para', 190), ('Obs.', 165)], linhas, fs=8.2)
     x2 = ML + 548
@@ -668,7 +676,7 @@ def montagem(c):
     fases = [
         ('FASE 0 - DECISÕES', 'Veja se o ESP32 é WROOM-32 (antena desenhada) ou 32U (conector U.FL). Meça 25,4 mm '
          'entre as fileiras. Bateria 1S de 500 a 600 mAh. Disco de fenolite de face simples.'),
-        ('FASE 1 - FIRMWARE NO USB', 'Grave pelo PlatformIO (pio run -e esp32dev -t upload) e a terra (-e terra). '
+        ('FASE 1 - FIRMWARE NO USB', 'GRAVAR.bat opções 1 e 2, ou pelo PlatformIO (-e esp32dev e -e terra). '
          'Monitor a 115200: o boot não pode reiniciar em loop. A rede aparece e a página abre.'),
         ('FASE 2 - SENSORES NA PROTOBOARD', 'BMI160 em 16/18 (0x69), BMP280 em 21/22 (0x76). Parado: roll e pitch '
          'em +-1 grau. Inclinar o nariz para baixo dá pitch NEGATIVO; para a direita, roll positivo.'),
@@ -699,12 +707,12 @@ def montagem(c):
     y = titulo(c, ML, H - MT, 'ROTEIRO DE MONTAGEM  (continuação)', 11)
     fases = [
         ('FASE 6 - COM ESP32, SEM HÉLICE', '3V3 entre 3,2 e 3,35 V. Calibre a bateria contra o multímetro. '
-         'Teste um motor por vez a 10% e confira o sentido (pág. 13). Desligar o Wi-Fi do celular para os '
-         'motores em menos de 1 s.'),
+         'Botão MOTORES, modo SENTIDO: um motor por vez a 10%, confira o sentido (Ajustes). Soltou o botão '
+         'ou caiu o Wi-Fi: o motor para em 0,4 s.'),
         ('FASE 7 - MECÂNICA E PESAGEM', 'Motores nos tubos sem cola, placa no degrau com fita espuma, seta do '
          'frame = frente = lado do MT3608. Bateria embaixo, no centro, com velcro. Até 126 g; centro de '
          'gravidade a +-3 mm do meio.'),
-        ('FASE 8 - EMPUXO NA BALANÇA', 'De cabeça para baixo sobre um peso. Empuxo/peso 1,6: ótimo; 1,4 a 1,6: '
+        ('FASE 8 - EMPUXO NA BALANÇA', 'MOTORES, modo FORÇA TOTAL, de cabeça para baixo sobre um peso. Empuxo/peso 1,6: ótimo; 1,4 a 1,6: '
          'voa sem sonar da frente e IR; 1,3 a 1,4: só amarrado; abaixo de 1,3: NÃO VOE.'),
         ('FASE 9 - VOO AMARRADO', 'Duas linhas de 50 cm em pontas opostas. Tomba sempre para um lado: centro '
          'de gravidade ou motor fraco. Zumbido: P ou D alto. Balanço lento crescente: P baixo ou I alto. '
@@ -847,8 +855,15 @@ def mensagens(c):
         ('BMI160 nao respondeu ...', 'IMU fora do ar no boot (3 tentativas)', 'solda de 16/18, 3V3, SAO'),
         ('IMU parou de responder', 'IMU caiu em voo: motores cortados', 'fios/solda do BMI160'),
         ('drone inclinado no boot ... NAO calibrado', 'ligado fora do nível', 'religar nivelado'),
+        ('desarmado pelo piloto', 'DESARMAR + 2o toque', '-'),
+        ('pouso: tempo esgotado - desarmado', 'pouso demorou demais', 'ver sonar e bateria'),
+        ('teste: motor FR (RR, RL, FL, os 4 motores)', 'teste MOTORES rodando', 'soltar para parar'),
+        ('teste: 3 s em potencia alta - solte ...', 'limite do FORÇA TOTAL', 'soltar e apertar de novo'),
+        ('teste bloqueado: bateria abaixo de 3,0 V', 'bateria vazia', 'carregar'),
+        ('aviso "o drone reiniciou: ..."', 'reset sozinho (rr/rn)', 'queda de energia: ver Defeitos'),
     ]
-    tabela(c, ML, y, [('Mensagem', 268), ('Significa', 250), ('O que fazer', W - ML - MR - 518)], linhas, fs=8.1)
+    tabela(c, ML, y, [('Mensagem', 268), ('Significa', 250), ('O que fazer', W - ML - MR - 518)], linhas,
+           fs=7.5, entre=9.2, pad=2.6)
 
 
 def defeitos(c):
@@ -858,9 +873,9 @@ def defeitos(c):
         ('A rede VOASUL-TERRA não aparece', 'terra sem energia; firmware da terra', 'ligar o OTG ou usar power bank; regravar (-e terra)'),
         ('"SEM SINAL DO DRONE"', 'drone desligado, longe ou em outro canal', 'ligar; os dois no canal 1 (WIFI_CHANNEL)'),
         ('LED a 40 ms e não arma', 'falha fatal (IMU)', 'Serial; solda de IO16/IO18; BMI160 com SAO e CS no 3V3'),
-        ('Um motor não gira', 'MOSFET, R de porta ou solda', 'medir PWM na porta (onda 1, pág. 10)'),
+        ('Um motor não gira', 'MOSFET, R de porta ou solda', 'teste MOTORES; medir PWM na porta (onda 1, Formas de onda)'),
         ('Motor gira desarmado', 'MOSFET em curto ou sem pull-down', 'medir R5-R8 (10 k) e trocar Q'),
-        ('Gira no próprio eixo ao decolar', 'hélice ou sentido trocado', 'conferir a pág. 13'),
+        ('Gira no próprio eixo ao decolar', 'hélice ou sentido trocado', 'ver Ajustes e sentido dos motores'),
         ('Capota assim que sai do chão', 'motor no canal errado ou BMI160 girado', 'teste de inclinação da fase 2'),
         ('Oscila rápido (zumbido)', 'ganho P ou D alto', 'baixar PID_RATE_*_KP / KD'),
         ('Balança devagar e cresce', 'P baixo ou I alto', 'subir KP ou baixar KI'),
@@ -870,9 +885,17 @@ def defeitos(c):
         ('Sonar sem leitura', 'sem 5 V, divisor aberto, ou rente ao chão (< 3 cm)', 'medir 5 V no J2 e o divisor 1k/2k'),
         ('IR sempre acusando', 'trimpot sensível demais ou FC-51 no 5 V', 'girar o trimpot; alimentar no 3V3'),
         ('Fluxo óptico "sem leitura"', 'chão liso ou fora de 8 cm a 2,5 m', 'piso com textura; voar na faixa'),
-        ('Gravação não começa', 'cabo só de carga', 'cabo de dados; segurar BOOT (no C3: BOOT + RESET)'),
+        ('Gravação não começa', 'cabo só de carga; driver', 'cabo de dados; GRAVAR.bat [6]; BOOT (C3: BOOT + RESET)'),
+        ('Conexão cai e volta', 'ESP32 do drone reiniciando (a tela avisa "reiniciou")',
+         'fio da bateria direto no J1; C2; bateria 25C; ver reset na opção [7]'),
+        ('192.168.4.1 não abre (tempo esgotado)', 'celular saiu da rede (sem internet)',
+         'desligar Assistência Wi-Fi e entrada automática; reabrir'),
+        ('Motor não gira no teste mas gira com 3 V', 'driver: MOSFET, R de porta, solda',
+         'medir a porta com o botão apertado; trocar Q'),
+        ('Teste para sozinho', 'soltou o botão, sinal caiu 0,4 s ou 3 s em força alta', 'normal: apertar de novo'),
     ]
-    tabela(c, ML, y, [('Sintoma', 205), ('Causa provável', 245), ('Correção', W - ML - MR - 450)], linhas, fs=7.9)
+    tabela(c, ML, y, [('Sintoma', 205), ('Causa provável', 245), ('Correção', W - ML - MR - 450)], linhas,
+           fs=7.2, entre=8.8, pad=2.4)
 
 
 def ensaios(c):
@@ -893,12 +916,14 @@ def ensaios(c):
         ('recusas', 'throttle alto, 32 graus, 3,25 V', 'não arma', '90/90'),
         ('vento / sem sonar / fluxo', 'rajadas; só barômetro; PMW3901', 'altura estável; deriva < 0,15 m/s', '90/90'),
         ('desarmar no ar / arma-desarma', 'comandos do piloto', 'motor para na hora; idle no chão', '60/60'),
+        ('sinal volta', 'sinal some 1 s em voo e volta', 'segue pousando; não rearma sozinho', '30/30'),
+        ('teste de motor', 'FR 10%, RL 90%, os 4 a 50%, armado', 'rampa, limite de 3 s, ignora armado', '30/30'),
     ]
-    yb = tabela(c, ML, y, [('Ensaio', 150), ('Condição', 215), ('Critério', 230), ('Resultado', 80)], linhas, fs=8.0)
+    yb = tabela(c, ML, y, [('Ensaio', 150), ('Condição', 215), ('Critério', 230), ('Resultado', 80)], linhas, fs=7.5, entre=9.2, pad=2.6)
     texto(c, ML, yb - 18, 'Em toda rodada: motor nunca acima de 95%, nunca ligado desarmado; telemetria válida; '
-          'laço a 400 Hz. 21 cenários x 30 sorteios de peso, motores, sensores e bateria = 630 rodadas, '
+          'laço a 400 Hz. 23 cenários x 30 sorteios de peso, motores, sensores e bateria = 690 rodadas, '
           'nenhuma falha. Repetir: cd drone/test && make sim.', 680, 8.4)
-    carimbo(c, W - 120, 120, ['APROVADO', '630 / 630'], ang=-14, size=15)
+    carimbo(c, W - 120, 120, ['APROVADO', '690 / 690'], ang=-14, size=15)
 
 
 def anotacoes(c):
@@ -931,16 +956,598 @@ def contracapa(c):
     c.drawImage(logo_branco(260), W / 2 - 80, 72, height=46, width=46 * 901 / 354, mask='auto')
 
 
+# =============================================================== PARTES (folhas de rosto)
+
+def parte(c, numero, nome, sub, itens):
+    nova_pagina(c, f'PARTE {numero} - {nome.title()}')
+    c.setFillColor(CIANO)
+    c.rect(0, H * 0.52, W, H * 0.48, stroke=0, fill=1)
+    r = random.Random(numero.__len__() * 31 + len(nome))
+    for _ in range(1600):
+        g = r.uniform(-1, 1)
+        c.setFillColor(Color(0.47 + 0.12 * g, 0.78 + 0.08 * g, 0.80 + 0.07 * g, alpha=0.18))
+        c.circle(r.uniform(0, W), r.uniform(H * 0.52, H), r.uniform(0.5, 3.5), stroke=0, fill=1)
+    c.setFillColor(TINTA)
+    c.setFont('SerifaN', 44)
+    c.drawString(ML + 40, H - 150, f'PARTE {numero}')
+    c.setFont('SerifaN', 26)
+    c.drawString(ML + 40, H - 190, nome)
+    c.setFont('Serifa', 13)
+    c.drawString(ML + 40, H - 214, sub)
+    y = H * 0.52 - 40
+    for t in itens:
+        y = texto(c, ML + 40, y, t, W - ML - MR - 80, 10.2) - 4
+    return y
+
+
+# =============================================================== PARTE I - USO
+
+def conheca(c):
+    nova_pagina(c, 'Conheça o VS-1 e o que ele precisa')
+    y = titulo(c, ML, H - MT, 'O CONJUNTO', 11)
+    caixa(c, ML + 4, H - 150, 130, 62, ['CELULAR', 'Safari ou Chrome', 'a página vira "app"'], grossa=True)
+    caixa(c, ML + 225, H - 150, 150, 62, ['ESTAÇÃO TERRA', 'ESP32-C3 Super Mini', 'no USB do celular'])
+    caixa(c, ML + 470, H - 150, 130, 62, ['DRONE VS-1', 'ESP32 + sensores', 'bateria própria'], grossa=True)
+    seta(c, ML + 134, H - 119, ML + 225, H - 119, 'Wi-Fi VOASUL-TERRA', dupla=True)
+    seta(c, ML + 375, H - 119, ML + 470, H - 119, 'ESP-NOW canal 1', dupla=True)
+    maquina(c, ML + 4, H - 170, 'Sem a terra: o celular entra direto na rede VOASUL-DRONE (reserva, alcance menor).',
+            8.6, 'Tipo')
+    y = titulo(c, ML, H - 196, 'ESPECIFICAÇÕES PARA O USUÁRIO', 11)
+    linhas = [
+        ('Peso de decolagem', 'até 126 g (pese o seu: pág. de anotações)'),
+        ('Bateria', 'LiPo 1S 3,7 V, 500 a 600 mAh, 25C ou mais, conector com polaridade marcada'),
+        ('Tempo de voo', 'estimado em 4 a 6 min com 600 mAh; meça o seu nos primeiros voos'),
+        ('Alcance', 'NÃO MEDIDO: faça a tabela distância x sinal da fase 11 antes de voar longe'),
+        ('Altura', 'sonar até 3,5 m; acima disso segura pelo barômetro (menos preciso)'),
+        ('Velocidades', 'inclina até 25 graus; gira até 180 graus/s; sobe e desce até 0,8 m/s (ALT HOLD)'),
+        ('Comandos', '50 por segundo; telemetria 10 por segundo na tela'),
+        ('Redes', 'VOASUL-TERRA e VOASUL-DRONE, senha voar1234; página em 192.168.4.1'),
+        ('Ambiente', 'lugar fechado e amplo, sem vento, sem gente perto, piso com textura'),
+    ]
+    tabela(c, ML, y, [('Item', 120), ('Valor', 330)], linhas, fs=8.2)
+    xt = ML + 478
+    yy = titulo(c, xt, H - 196, 'ENERGIA DA ESTAÇÃO TERRA', 11)
+    for t, d in [
+        ('Android', 'cabo OTG (USB-C ou micro-USB). Ligue o OTG nos ajustes se o celular pedir.'),
+        ('iPhone 15 ou mais novo', 'porta USB-C: cabo USB-C para USB-C direto. O iPhone fornece até 4,5 W; '
+         'a terra pede menos de 0,3 A (TX em 8,5 dBm).'),
+        ('iPhone com Lightning', 'adaptador Lightning-USB para câmera. O simples libera ~100 mA e pode dizer '
+         '"acessório requer muita energia". Use o modelo "para USB 3", com entrada de carga, ou um power bank.'),
+        ('Power bank', 'serve em qualquer celular. Alguns desligam sozinhos com carga pequena: escolha um '
+         'que fique ligado.'),
+        ('O DRONE', 'nunca pelo celular: voa sempre com a LiPo dele.'),
+    ]:
+        maquina(c, xt, yy, t, 8.8, 'TipoN')
+        yy = texto(c, xt + 6, yy - 12, d, W - MR - xt - 6, 8.3) - 6
+
+
+def primeiro_uso(c):
+    nova_pagina(c, 'Primeiro uso: gravar e ligar')
+    y = titulo(c, ML, H - MT, 'GRAVAR O PROGRAMA (só na primeira vez ou numa versão nova)', 11)
+    for i, p in enumerate([
+        'No computador com Windows, abra a pasta "gravar" do pacote e dê dois cliques em GRAVAR.bat.',
+        'Placa nova ou porta COM que não aparece: opção [6], instala o driver CP210x (pede administrador).',
+        'TIRE A BATERIA do drone. O ESP32 fica na placa: o cabo USB alimenta ele sozinho. Com a bateria '
+        'junto, o step-up e o USB brigam pelo 5 V.',
+        'Cabo USB de DADOS (cabo só de carga não grava). Escolha [1] para o drone ou [2] para a terra.',
+        'Se ficar parado em "Connecting...": segure BOOT no ESP32 (no C3: segure BOOT, aperte RESET, solte BOOT).',
+        'Terminou com "Hard resetting": pronto. Opção [7] mostra as mensagens do ESP (monitor serial).',
+    ], 1):
+        y = texto(c, ML, y, f'{i}. {p}', 450, 8.9, recuo=14) - 3
+    yb = tabela(c, ML + 470, H - MT + 8, [('Opção', 46), ('O que faz', W - MR - ML - 516)], [
+        ('[1]', 'grava o DRONE (ESP32 DevKit 38 pinos), arquivo completo a partir de 0x0'),
+        ('[2]', 'grava a ESTAÇÃO TERRA (ESP32-C3 Super Mini)'),
+        ('[3] [4]', 'apaga a memória do drone / da terra (use se der erro estranho)'),
+        ('[5]', 'lista as portas USB/COM'),
+        ('[6]', 'instala o driver USB CP2102 / CP210x'),
+        ('[7]', 'monitor serial a 115200, sem reiniciar o ESP ao abrir'),
+        ('[0]', 'sair'),
+    ], fs=8.2)
+    y = titulo(c, ML, min(y, yb) - 18, 'LIGAR PELA PRIMEIRA VEZ', 11)
+    for i, p in enumerate([
+        'Drone NIVELADO no chão. Ligue a bateria e não encoste: LED piscando rápido = calibrando (3 s).',
+        'Plugue a terra no celular (página anterior). O LED dela acende quando acha o drone.',
+        'Ajustes -> Wi-Fi -> VOASUL-TERRA, senha voar1234. No iPhone, desligue "Entrar automaticamente" nas '
+        'outras redes e a "Assistência Wi-Fi": senão ele troca de rede sozinho porque esta não tem internet.',
+        'Abra http://192.168.4.1. No topo deve aparecer o ponto verde e "pronto - desarmado".',
+        'Virar app: no Safari, Compartilhar -> Adicionar à Tela de Início ("VoaSul"). Abre em tela cheia, '
+        'deitado. No Chrome do Android: menu -> Instalar app.',
+    ], 1):
+        y = texto(c, ML, y, f'{i}. {p}', W - ML - MR, 8.9, recuo=14) - 3
+    carimbo(c, W - 140, 90, ['SEM BATERIA', 'PARA GRAVAR'], ang=-8, size=12)
+
+
+def tela(c):
+    nova_pagina(c, 'A tela de pilotagem')
+    titulo(c, ML, H - MT, 'A TELA DE PILOTAGEM (celular deitado)', 11)
+    x, y, w, h = ML + 10, 210, 470, 270
+    c.setStrokeColor(TINTA)
+    c.setLineWidth(2.2)
+    c.roundRect(x, y, w, h, 26, stroke=1, fill=0)
+    c.setLineWidth(0.8)
+    c.roundRect(x + 22, y + 12, w - 44, h - 24, 6, stroke=1, fill=0)
+    ix, iy, iw, ih = x + 22, y + 12, w - 44, h - 24
+    # barra de cima
+    c.line(ix, iy + ih - 30, ix + iw, iy + ih - 30)
+    c.circle(ix + 12, iy + ih - 15, 4, stroke=1, fill=1)
+    maquina(c, ix + 22, iy + ih - 18, 'pronto - desarmado', 7, 'Tipo')
+    bx = ix + 116
+    for nome, bw in [('ALT HOLD', 44), ('DESVIO', 36), ('POUSAR', 36), ('MOTORES', 42), ('SITE', 26), ('ARMAR', 44)]:
+        c.roundRect(bx, iy + ih - 25, bw, 18, 3, stroke=1, fill=0)
+        maquina(c, bx + bw / 2, iy + ih - 19, nome, 5.6, 'TipoN', alinha='centro', sobe=0.05)
+        bx += bw + 4
+    # manches
+    for cx in (ix + 78, ix + iw - 78):
+        c.circle(cx, iy + 92, 62, stroke=1, fill=0)
+        c.circle(cx, iy + 92 if cx > ix + 200 else iy + 40, 15, stroke=1, fill=0)
+    # telemetria no meio
+    for i, t in enumerate(['roll  0.0', 'pitch 0.0', 'alt  0.00', 'bat  4.12', 'frente -']):
+        maquina(c, ix + iw / 2, iy + 150 - i * 13, t, 6.8, 'Tipo', alinha='centro', sobe=0.05)
+    maquina(c, ix + iw / 2, iy + 10, 'mensagens e avisos', 6.4, 'Tipo', alinha='centro', sobe=0.05)
+    # chamadas numeradas
+    def bola(px, py, n, tx, ty):
+        c.setLineWidth(0.6)
+        c.line(px, py, tx, ty)
+        c.setFillColor(PAPEL)
+        c.circle(tx, ty, 7, stroke=1, fill=1)
+        maquina(c, tx, ty - 2.6, str(n), 7.5, 'TipoN', alinha='centro', sobe=0.05)
+    bola(ix + 12, iy + ih - 15, 1, ix + 12, y + h + 22)
+    bola(ix + 138, iy + ih - 7, 2, ix + 138, y + h + 22)
+    bola(ix + 222, iy + ih - 7, 3, ix + 222, y + h + 22)
+    bola(ix + 265, iy + ih - 7, 4, ix + 265, y + h + 22)
+    bola(ix + 342, iy + ih - 7, 5, ix + 342, y + h + 22)
+    bola(ix + 78, iy + 40, 6, x - 4, y + 60)
+    bola(ix + iw - 78, iy + 92, 7, x + w + 6, y + 60)
+    bola(ix + iw / 2 + 22, iy + 108, 8, x + w / 2 + 40, y - 18)
+    legenda = [
+        ('1', 'Ponto verde = terra e drone conversando. Ao lado: o que o drone faz agora e o rádio ("rádio 98%" ou "LONGO ALCANCE").'),
+        ('2', 'ALT HOLD (aceso) segura a altura; DESVIO freia diante de parede pelo sonar da frente.'),
+        ('3', 'POUSAR: desce a ~0,4 m/s e desliga sozinho ao tocar o chão.'),
+        ('4', 'MOTORES: teste dos motores, só com o drone desarmado. SITE: o painel do piloto.'),
+        ('5', 'ARMAR. Armado, vira DESARMAR, que pede um 2o toque em 2 s (evita toque sem querer).'),
+        ('6', 'Manche esquerdo: subir/descer (fica onde você soltar) e girar no eixo.'),
+        ('7', 'Manche direito: inclinar para os lados e para frente/trás. Soltou, volta ao centro.'),
+        ('8', 'Telemetria: atitude, altura, bateria, distância à frente, laço em Hz.'),
+    ]
+    tabela(c, ML + 510, H - MT + 8, [('No', 26), ('Função', W - MR - ML - 536)], legenda, fs=8.0)
+    texto(c, ML, 150, 'Em pé, a página pede para deitar o celular. A primeira vez pelo Safari mostra a dica de '
+          'instalar na Tela de Início; toque OK para fechar. A página só manda comandos depois que a '
+          'telemetria do drone chega: ao reconectar, ela adota o estado do drone (se ele estava pousando '
+          'sozinho, continua pousando) em vez de mandar "desarmar" no ar.', W - ML - MR, 8.8)
+
+
+def operacao(c):
+    nova_pagina(c, 'Pilotando: passo a passo')
+    y = titulo(c, ML, H - MT, 'PILOTANDO', 11)
+    passos = [
+        'Bateria acima de 4,1 V, hélices certas (CW/CCW, pág. de ajustes), drone nivelado, você a 3 m.',
+        'Throttle (manche esquerdo) TODO EMBAIXO. Toque ARMAR: os motores sobem suave em 0,6 s e ficam em idle.',
+        'Não arma se: throttle acima de 5%, inclinado mais de 25 graus, bateria abaixo de 3,50 V em repouso '
+        'ou sem sinal. A mensagem do topo diz qual foi.',
+        'Arme sempre com um toque NOVO. Se o sinal cair e voltar, ou depois de um pouso automático, o drone '
+        'não se rearma sozinho.',
+        'ALT HOLD ligado: manche esquerdo no meio = segura a altura; acima sobe, abaixo desce (até 0,8 m/s).',
+        'ALT HOLD desligado (manual): o throttle é direto. Só para quem já voa bem.',
+        'DESVIO: o nariz não abaixa mais que 10 graus e o sonar da frente freia; a ~0,5 m ele para.',
+        'Pousar: toque POUSAR ou desça devagar até tocar. Ele desarma sozinho no chão.',
+        'Emergência: DESARMAR + 2o toque corta os motores NA HORA, mesmo no ar. Ele cai.',
+    ]
+    for i, p in enumerate(passos, 1):
+        y = texto(c, ML, y, f'{i}. {p}', 470, 8.8, recuo=14) - 3
+    y = titulo(c, ML, y - 10, 'CHECKLIST ANTES DE CADA VOO', 11)
+    for item in ['bateria em 4,1 V ou mais', 'hélices firmes e nos motores certos (CW / CCW)',
+                 'nada solto: fio, fita, velcro', 'celular na VOASUL-TERRA e telemetria chegando',
+                 'você a 3 m, com o polegar pronto para baixar o throttle']:
+        c.setStrokeColor(TINTA)
+        c.setLineWidth(0.8)
+        c.rect(ML + 4, y - 2, 9, 9, stroke=1, fill=0)
+        maquina(c, ML + 22, y, item, 9.0)
+        y -= 16
+    xt = ML + 500
+    yy = titulo(c, xt, H - MT, 'LED DE ESTADO (GPIO 2)', 11)
+    yb = tabela(c, xt, yy + 8, [('Piscada', 92), ('Estado', W - MR - xt - 92)],
+                [('80 ms', 'calibrando: NÃO ENCOSTE'), ('400 ms', 'pronto, desarmado'),
+                 ('1 s', 'armado, em voo'), ('150 ms', 'pousando sozinho'), ('40 ms', 'falha: ver Serial')], fs=8.2)
+    yy = titulo(c, xt, yb - 22, 'LED DA ESTAÇÃO TERRA', 11)
+    texto(c, xt, yy, 'Aceso: drone respondendo. Piscando: sem sinal do drone (ligado? longe? outro canal?).',
+          W - MR - xt, 8.4)
+
+
+def teste_motores(c):
+    nova_pagina(c, 'Teste dos motores pelo celular')
+    y = titulo(c, ML, H - MT, 'TESTE DOS MOTORES (botão MOTORES, só desarmado)', 11)
+    col = (W - ML - MR - 30) / 2
+    for i, (t, d) in enumerate([
+        ('MODO SENTIDO  -  SEM HÉLICE, até 30%',
+         'Para conferir se cada motor gira e para que lado. Tire as 4 hélices, marque "Tirei as 4 '
+         'hélices", escolha a força (5 a 30%) e SEGURE o botão do motor: FR, RR, RL, FL ou OS 4 JUNTOS. '
+         'Soltou, parou.'),
+        ('MODO FORÇA TOTAL  -  COM HÉLICE, até 95%',
+         'Para medir o empuxo na balança (fase 8). Drone de cabeça para baixo, preso em cima de um peso, '
+         'ninguém perto. Marque "O drone está PRESO...". Acima de 30% vale por 3 s seguidos: depois para '
+         'e pede para soltar e apertar de novo (motor coreless esquenta).'),
+    ]):
+        x = ML + i * (col + 30)
+        maquina(c, x, y, t, 9.4, 'TipoN')
+        texto(c, x + 6, y - 14, d, col - 6, 8.9)
+    y -= 112
+    y = titulo(c, ML, y, 'O QUE O DRONE FAZ SOZINHO DURANTE O TESTE', 11)
+    tabela(c, ML, y, [('Proteção', 210), ('Como funciona', W - ML - MR - 210)], [
+        ('Só desarmado', 'pacote de teste com o drone armado é ignorado; armar encerra o teste'),
+        ('Rampa', 'a força sobe no máximo 150% por segundo (0 a 95% em ~0,6 s): sem pico de corrente que '
+                  'reinicie o ESP. Para baixo é na hora.'),
+        ('Soltou o botão / caiu o sinal', 'sem pacote de teste por 0,4 s: o motor para'),
+        ('3 s em força alta', 'acima de 30%, para depois de 3 s seguidos; solte e aperte de novo'),
+        ('Bateria', 'bloqueia só abaixo de 3,0 V já descontada a queda da carga ("teste bloqueado: bateria '
+                    'abaixo de 3,0 V"). Motor puxando a tensão para baixo não interrompe mais o teste.'),
+        ('Telas', 'topo mostra "teste: motor FR" etc. O comando de voo não é mandado durante o teste.'),
+    ], fs=8.3)
+    texto(c, ML, 112, 'Motor que não gira no teste mas gira com 3 V direto nele: o defeito está no driver '
+          '(MOSFET Q, resistor de porta ou solda). Meça a porta do MOSFET daquele motor com o botão apertado: '
+          'deve subir; ver guia de defeitos.', W - ML - MR - 180, 8.6)
+    carimbo(c, W - 120, 95, ['SEM HÉLICE', 'ATÉ 30%'], ang=10, size=12)
+
+
+def seguranca(c):
+    nova_pagina(c, 'Segurança automática e bateria')
+    y = titulo(c, ML, H - MT, 'O QUE O DRONE FAZ SOZINHO', 11)
+    yb = tabela(c, ML, y, [('Situação', 150), ('Reação', 300)], [
+        ('Sinal perdido 0,4 s', 'pousa devagar (~0,4 m/s) e desarma no chão; o sinal voltando não cancela '
+                                'o pouso nem rearma'),
+        ('Bateria crítica', 'abaixo de 3,35 V (compensada) por 2 s: pousa sozinho'),
+        ('Capotou', 'mais de 70 graus por 0,4 s: corta os motores'),
+        ('IMU parou', 'o BMI160 parou de responder: corta os motores'),
+        ('Reiniciou sozinho', 'a tela avisa o motivo (ex.: "queda de energia") e quantas vezes'),
+        ('Pouso demorado', 'tempo esgotado no pouso: desarma ("pouso: tempo esgotado")'),
+        ('Pacote estranho', 'ignorado: lixo no rádio não segura o failsafe'),
+    ], fs=8.2)
+    xt = ML + 478
+    yy = titulo(c, xt, H - MT, 'BATERIA LiPo 1S', 11)
+    yb2 = tabela(c, xt, yy + 8, [('Tensão', 70), ('Significa', W - MR - xt - 70)], [
+        ('4,20 V', 'cheia'),
+        ('4,10 V', 'mínimo para começar a voar'),
+        ('3,55 V', 'aviso'),
+        ('3,50 V', 'abaixo disso (em repouso) não arma'),
+        ('3,35 V', 'crítica: pousa sozinho'),
+        ('3,0 V', 'teste de motor bloqueado; não descarregue abaixo'),
+        ('3,8 V', 'para guardar por mais de uma semana'),
+    ], fs=8.2)
+    yy = titulo(c, xt, yb2 - 20, 'CUIDADOS', 11)
+    for t in ['Carregador próprio de 1S (4,20 V), em cima de superfície que não queima, olhando.',
+              'Estufada, furada ou quente: não use. Descarte em ponto de coleta, nunca no lixo.',
+              'Desligue a bateria ao terminar: o ESP32 continua puxando corrente.']:
+        yy = texto(c, xt, yy, '- ' + t, W - MR - xt, 8.5, recuo=8) - 2
+    y = titulo(c, ML, yb - 22, 'SE A CONEXÃO CAI E VOLTA', 11)
+    y = texto(c, ML, y, 'Terra e drone falam por duas rotas de rádio ao mesmo tempo: a normal e a de LONGO '
+              'ALCANCE. Cada pacote é confirmado; se a normal falha, o seguinte vai pelas duas e a melhor vira '
+              'a principal. O topo da tela mostra "rádio 98%" (normal) ou "LONGO ALCANCE 91%".', 450, 8.6) - 4
+    texto(c, ML, y, 'Se mesmo assim cai e volta, quase sempre é o ESP32 do drone REINICIANDO por queda de '
+          'tensão quando os motores puxam corrente (a tela mostra "o drone reiniciou: queda de energia"): '
+          'nenhum rádio resolve isso. Fio grosso e curto da bateria direto em J1, capacitor C2 no pino 5V, '
+          'bateria carregada e 25C ou mais. No celular: desligue a Assistência Wi-Fi e a entrada automática.',
+          450, 8.6)
+
+
+def painel_site(c):
+    nova_pagina(c, 'Painel do piloto no site')
+    y = titulo(c, ML, H - MT, 'PAINEL DO PILOTO  -  voasul.com.br/perfil/SEU-NOME/', 11)
+    for i, p in enumerate([
+        'Abra voasul.com.br/perfil/ seguido do seu nome de usuário (ex.: /perfil/joao/). Não tem senha nem '
+        'cadastro: os dados ficam guardados SÓ naquele celular.',
+        'Registre o drone: apelido, número de série e peças. A página do drone fica em '
+        '/perfil/SEU-NOME/controle-drone/registro-drone.',
+        'Ela traz o roteiro "Ligue o drone -> Plugue a terra -> Troque o Wi-Fi -> Abra o controle", o checklist '
+        'e o botão que abre a tela de pilotagem (192.168.4.1).',
+        'Na tela de pilotagem, o botão SITE volta ao painel. O voo é anotado no diário: duração, bateria no '
+        'início e no fim.',
+        'Cópia de segurança: o painel exporta um arquivo com os seus dados. Trocou de celular ou limpou o '
+        'navegador: importe o arquivo.',
+        'Para usar o site, o celular precisa sair da rede do drone e voltar para a internet.',
+    ], 1):
+        y = texto(c, ML, y, f'{i}. {p}', W - ML - MR - 220, 9.0, recuo=14) - 4
+    carimbo(c, W - 150, H - 150, ['DADOS SÓ', 'NO CELULAR'], ang=-10, size=12)
+
+
+# =============================================================== PARTE II - extras de servico
+
+DESCR = {
+    'MOTOR_TEST_MAX': 'teto do teste pela página (= MOTOR_MAX)',
+    'MOTOR_TEST_ALTO': 'acima disso é teste de empuxo (com hélice)',
+    'MOTOR_TEST_ALTO_MS': 'tempo máximo seguido em potência alta (ms)',
+    'MOTOR_SLEW_UP': 'subida máxima do throttle comum (por segundo)',
+    'VBAT_DIV_R2': 'resistor de baixo do divisor (ohm)',
+    'VBAT_WARN_V': 'aviso de bateria (V)',
+    'VBAT_CRITICAL_V': 'crítica: pousa sozinho (V, compensada)',
+    'TEM_SONAR': '1 = sonares instalados',
+    'TEM_IR': '0 = FC-51 laterais desligados',
+    'IR_ACTIVE_LOW': 'saída do FC-51 vai a 0 quando vê',
+    'LOOP_HZ': 'frequência do laço de controle',
+    'LOOP_PERIOD_US': 'período do laço (us)',
+    'WIFI_ONLY_11B': 'rede reserva só em 802.11b (alcance)',
+    'HTTP_PORT': 'página de pilotagem',
+    'WS_PORT': 'WebSocket (comandos e telemetria)',
+    'UDP_PORT': 'comandos por UDP (alternativa)',
+    'RADIO_ID': 'prefixo dos comandos no ESP-NOW',
+    'TELE_ID': 'prefixo da telemetria no ESP-NOW',
+    'RADIO_TIMEOUT_MS': 'terra: sem telemetria -> "sem sinal"',
+    'MAX_ANGLE_DEG': 'inclinação máxima pedida pelo manche',
+    'MAX_YAW_RATE_DPS': 'guinada máxima (graus/s)',
+    'PID_I_LIMIT': 'limite do integrador (rate)',
+    'PID_OUT_LIMIT': 'limite da saída do PID (rate)',
+    'PID_D_LPF_HZ': 'filtro do termo D (Hz)',
+    'PID_ANGLE_KP': 'malha de ângulo: graus/s por grau',
+    'PID_ANGLE_MAX_DPS': 'teto da velocidade pedida pela malha de ângulo',
+    'PID_ALT_KP': 'altura: m/s por m de erro',
+    'PID_ALT_VZ_KP': 'velocidade vertical: P',
+    'PID_ALT_VZ_KI': 'velocidade vertical: I',
+    'PID_ALT_VZ_KD': 'velocidade vertical: D',
+    'ALT_HOLD_MAX_VZ': 'subida/descida máx. em ALT HOLD (m/s)',
+    'ALT_THROTTLE_SPAN': 'faixa de throttle que o ALT HOLD usa',
+    'AHRS_MAHONY_KP': 'filtro de Mahony: confiança no acelerômetro',
+    'AHRS_MAHONY_KI': 'filtro de Mahony: correção do giro',
+    'AVOID_MAX_FWD_TILT_DEG': 'com DESVIO: nariz abaixa no máximo isto',
+    'AVOID_MAX_TILT_DEG': 'freio: inclinação máxima',
+    'AVOID_IR_TILT_DEG': 'empurrão lateral do IR (se ligado)',
+    'FLOW_SWAP_XY': 'fluxo óptico: troca os eixos',
+    'FLOW_LPF_HZ': 'filtro do fluxo óptico (Hz)',
+}
+for _e in ('ROLL', 'PITCH', 'YAW'):
+    for _k in ('KP', 'KI', 'KD'):
+        DESCR.setdefault(f'PID_RATE_{_e}_{_k}', f'PID de velocidade angular, {_e.lower()}: {_k[1]}')
+
+
+def parametros_lidos():
+    """Le include/config.h: (secao, nome, valor, comentario) de cada #define."""
+    sec, out = '', []
+    for ln in open(os.path.join(DRONE, 'include', 'config.h'), encoding='utf-8'):
+        s = ln.strip()
+        if s.startswith('// ----') and s.strip('-/ '):
+            sec = s.strip('-/ ').strip()
+            continue
+        if not s.startswith('#define'):
+            continue
+        corpo, _, com = s[7:].partition('//')
+        partes = corpo.split(None, 1)
+        nome, valor = partes[0], (partes[1].strip() if len(partes) > 1 else '')
+        out.append((sec, nome, valor, com.strip() or DESCR.get(nome, '')))
+    return out
+
+
+def parametros(c):
+    ps = parametros_lidos()
+    por_pag = 32
+    paginas = [ps[i:i + por_pag] for i in range(0, len(ps), por_pag)]
+    larg = (W - ML - MR - 16) / 2
+    cols = [('Nome', 128), ('Valor', 62), ('Função', larg - 190)]
+    for k, grupo in enumerate(paginas):
+        nova_pagina(c, 'Parâmetros do firmware (include/config.h)' if k == 0 else None)
+        titulo(c, ML, H - MT, f'PARÂMETROS DO FIRMWARE  -  include/config.h  ({k + 1} de {len(paginas)})', 11)
+        meio = (len(grupo) + 1) // 2
+        for j, metade in enumerate((grupo[:meio], grupo[meio:])):
+            linhas = [(n, v.replace('f', '') if v[:1].isdigit() or v[:1] == '-' else v, d) for _, n, v, d in metade]
+            tabela(c, ML + j * (larg + 16), H - MT - 18, cols, linhas, fs=6.6, fcab=6.6, pad=2.4, cab_alt=14)
+        if k == len(paginas) - 1:
+            texto(c, ML, MB + 16, f'Tabela tirada automaticamente do arquivo ({len(ps)} parâmetros). Mudou um '
+                  'valor: grave de novo (pág. de gravação). Pinos: include/board_esp32.h.', W - ML - MR, 8.2)
+
+
+def protocolo(c):
+    nova_pagina(c, 'Protocolo de comunicação')
+    y = titulo(c, ML, H - MT, 'PROTOCOLO DE COMUNICAÇÃO', 11)
+    y = texto(c, ML, y, 'Celular -> Wi-Fi (rede VOASUL-TERRA, canal 1, página na porta 80, WebSocket na 81) -> '
+              'terra -> ESP-NOW no canal 1 -> drone, por DUAS ROTAS: N = normal (1 Mbps, interface AP) e L = '
+              'longo alcance (Long Range 250 kbps, interface STA). Quadro: VS2: (comando) ou VT2: (telemetria) '
+              '+ rota + S<sequência>: + texto, ex. VS2:NS1234:C,0,0,0,0.54,3. Manda pela rota principal, 1 em 5 '
+              'também pela outra (medição); falhou ou entregando menos de 80%: pelas duas. Quem recebe descarta '
+              'cópia e pacote atrasado pela sequência. O drone manda VH2:<endereço STA> 1 vez por segundo para '
+              'abrir a rota L. Terra e drone precisam da mesma versão (VS2).', W - ML - MR, 8.2) - 6
+    maquina(c, ML, y, 'COMANDO DE VOO (50 por segundo)', 9.4, 'TipoN')
+    maquina(c, ML + 8, y - 15, 'C,roll,pitch,yaw,throttle,flags        ex.: C,0.000,-0.120,0.000,0.540,3', 9.0, 'Tipo')
+    yb = tabela(c, ML + 8, y - 24, [('Campo', 80), ('Faixa', 70), ('Significado', 230)], [
+        ('roll', '-1 a 1', 'direita positivo (x 25 graus)'),
+        ('pitch', '-1 a 1', 'nariz para cima positivo'),
+        ('yaw', '-1 a 1', 'girar à direita (x 180 graus/s)'),
+        ('throttle', '0 a 1', 'potência / altura no ALT HOLD'),
+        ('flags', '0 a 255', '1 armar, 2 ALT HOLD, 4 DESVIO, 8 POUSAR'),
+    ], fs=7.8)
+    maquina(c, ML, yb - 18, 'TESTE DE MOTOR (50 por segundo, só desarmado)', 9.4, 'TipoN')
+    maquina(c, ML + 8, yb - 33, 'M,motor,força        ex.: M,4,0.30', 9.0, 'Tipo')
+    texto(c, ML + 8, yb - 47, 'motor 0 FR, 1 RR, 2 RL, 3 FL, 4 os quatro; força 0 a 0,95. Recebe M: '
+          'o comando conta como desarmado.', 380, 8.4)
+    xt = ML + 420
+    maquina(c, xt, y, 'TELEMETRIA (10 por segundo, JSON)', 9.4, 'TipoN')
+    tabela(c, xt, y - 8, [('Campo', 46), ('Significado', W - MR - xt - 46)], [
+        ('r p y', 'roll, pitch, yaw (graus)'),
+        ('alt vz', 'altura (m) e velocidade vertical (m/s)'),
+        ('vb', 'bateria (V)'),
+        ('armed', '1 armado'),
+        ('snr', '1 altura pelo sonar, 0 pelo barômetro'),
+        ('fr', 'sonar da frente (m), -1 nada'),
+        ('ir', 'bit 1 esquerdo, bit 2 direito; -1 IR desligado'),
+        ('hz', 'laço de controle medido (Hz)'),
+        ('st', 'mensagem de estado (até 48 letras)'),
+        ('rr rn', 'motivo do último reinício e contagem'),
+    ], fs=7.8)
+    texto(c, ML, MB + 30, 'Regras de validação: comando com campo a menos, hexadecimal, "nan"/"inf" ou lixo no fim '
+          'é descartado inteiro e NÃO conta como sinal (não segura o failsafe). Valores fora da faixa são '
+          'limitados. Sem pacote válido por 0,4 s: pouso automático.', W - ML - MR, 8.4)
+
+
+def gravar_compilar(c):
+    nova_pagina(c, 'Compilar, gravar e simular')
+    y = titulo(c, ML, H - MT, 'COMPILAR E GRAVAR PELO CÓDIGO-FONTE', 11)
+    linhas_cmd = [
+        ('pio run -e esp32dev -t upload', 'compila e grava o DRONE'),
+        ('pio run -e terra -t upload', 'compila e grava a ESTAÇÃO TERRA (ESP32-C3)'),
+        ('pio device monitor -b 115200', 'mensagens do ESP'),
+        ('cd test && make sim', 'roda os 23 cenários x 30 sementes do simulador'),
+        ('cd test && make sim_ir', 'mesmo ensaio com os IR ligados (TEM_IR 1)'),
+        ('cd test && make rotas', 'as duas rotas de rádio contra rádio simulado com perda'),
+        ('esptool merge-bin ...', 'gera os .bin COMPLETOS (0x0) que o GRAVAR.bat usa'),
+    ]
+    yb = tabela(c, ML, y, [('Comando (pasta drone/)', 230), ('Para que serve', 230)], linhas_cmd, fs=8.2)
+    y = titulo(c, ML, yb - 22, 'ONDE FICA CADA COISA', 11)
+    tabela(c, ML, y, [('Pasta / arquivo', 160), ('Conteúdo', 300)], [
+        ('include/config.h', 'todos os ajustes (tabela das páginas anteriores)'),
+        ('include/board_esp32.h', 'pinos do drone'),
+        ('src/main.cpp', 'máquina de estados: calibra, arma, voa, pousa, proteções'),
+        ('src/receiver.cpp', 'rádio do drone (ESP-NOW, rede reserva, WebSocket)'),
+        ('include/rotas.h', 'as duas rotas de rádio e o filtro de sequência'),
+        ('src/webui.h', 'a página de pilotagem (HTML e JavaScript)'),
+        ('src/terra/terra.cpp', 'a estação terra'),
+        ('test/sim', 'simulador: o firmware real contra um drone virtual'),
+        ('gravar/', 'GRAVAR.bat, driver e binários prontos'),
+    ], fs=8.2)
+    xt = ML + 500
+    yy = titulo(c, xt, H - MT, 'BIBLIOTECAS', 11)
+    yy = texto(c, xt, yy, 'Nenhuma além do núcleo Arduino do ESP32. Os sensores são lidos direto nos registradores '
+               'e o WebSocket (com SHA-1) é próprio: nada muda quando uma biblioteca é atualizada.',
+               W - MR - xt, 8.6) - 10
+    yy = titulo(c, xt, yy, 'PARTIÇÃO E VELOCIDADE', 11)
+    texto(c, xt, yy, 'Drone: partição huge_app, gravação a 921600. Terra: USB CDC no boot (a porta COM é o '
+          'próprio USB do C3). Compilado com -O2 e constantes em float (o ESP32 não tem double em hardware).',
+          W - MR - xt, 8.6)
+
+
+# =============================================================== PARTE III - listagem
+
+LISTAGEM = ['platformio.ini', 'include/config.h', 'include/board_esp32.h', 'include/platform.h', 'src/platform.cpp',
+            'src/main.cpp', 'include/receiver.h', 'src/receiver.cpp', 'include/protocol.h', 'src/protocol.cpp',
+            'include/rotas.h', 'src/webui.h', 'include/websocket.h', 'src/websocket.cpp', 'include/sha1.h', 'src/sha1.cpp',
+            'include/motors.h', 'src/motors.cpp', 'include/battery.h', 'src/battery.cpp', 'include/ahrs.h',
+            'src/ahrs.cpp', 'include/bmi160.h', 'src/bmi160.cpp', 'include/bmp280.h', 'src/bmp280.cpp',
+            'include/altitude.h', 'src/altitude.cpp', 'include/pid.h', 'src/pid.cpp', 'include/rangefinder.h',
+            'src/rangefinder.cpp', 'include/avoidance.h', 'src/avoidance.cpp', 'include/opticalflow.h',
+            'src/opticalflow.cpp', 'src/terra/terra.cpp', 'include/board_host.h', 'include/board_pico.h']
+LISTA_PAG = []          # (arquivo, linhas, pagina 1-based)
+FORMULARIO = Color(0.972, 0.968, 0.940)
+ZEBRA = Color(0.84, 0.92, 0.84)
+FITA = Color(0.16, 0.17, 0.22)
+TROCA = {'■': '#', '□': 'o', '\t': '    '}
+
+
+def listagem(c):
+    fs, lh = 6.1, 7.0
+    xl0, xl1 = 40, W - 40              # area entre as tiras de trator
+    gap = 16
+    larg_col = (xl1 - xl0 - gap) / 2
+    cw = pdfmetrics.stringWidth('M', 'Tipo', fs)
+    ncar = int((larg_col - 6 * cw) / cw)
+    y_top, y_bot = H - 44, 30
+    nlin = int((y_top - y_bot) / lh)
+    # monta a fita de linhas: (numero, texto, tipo)
+    fita = []
+    for arq in LISTAGEM:
+        cam = os.path.join(DRONE, arq)
+        src = open(cam, encoding='utf-8').read().rstrip('\n').split('\n')
+        fita.append(('', f'==== {arq}  ({len(src)} linhas) ' + '=' * 60, 'cab', arq, len(src)))
+        for i, ln in enumerate(src, 1):
+            for a, b in TROCA.items():
+                ln = ln.replace(a, b)
+            ln = ln.rstrip()
+            pedacos = [ln[k:k + ncar] for k in range(0, max(len(ln), 1), ncar)] or ['']
+            for j, p in enumerate(pedacos):
+                fita.append((f'{i:4d}' if j == 0 else '   +', p, 'cod', arq, 0))
+        fita.append(('', '', 'cod', arq, 0))
+    fita.append(('', '**** FIM DA LISTAGEM ****  include/icone.h (imagem do ícone, 66 linhas de bytes) não impressa',
+                 'cab', None, 0))
+    por_pag = 2 * nlin
+    total_pag = (len(fita) + por_pag - 1) // por_pag
+    for k in range(total_pag):
+        nova_pagina(c, None, furos=False)
+        # papel continuo por cima do papel envelhecido
+        c.setFillColor(FORMULARIO)
+        c.rect(0, 0, W, H, stroke=0, fill=1)
+        for r in range(0, nlin, 6):
+            yy = y_top - r * lh - 3 * lh + lh * 0.72
+            c.setFillColor(ZEBRA)
+            c.rect(xl0 - 6, yy, xl1 - xl0 + 12, 3 * lh, stroke=0, fill=1)
+        # tiras de trator com picote
+        c.setStrokeColor(Color(0.55, 0.55, 0.5))
+        c.setLineWidth(0.4)
+        c.setDash(1.5, 1.5)
+        c.line(30, 0, 30, H)
+        c.line(W - 30, 0, W - 30, H)
+        c.setDash()
+        yh = 12
+        while yh < H:
+            for xh in (15, W - 15):
+                c.setFillColor(Color(0.80, 0.79, 0.75))
+                c.circle(xh, yh, 4.6, stroke=0, fill=1)
+                c.setFillColor(Color(0.99, 0.99, 0.98))
+                c.circle(xh + 0.4, yh - 0.3, 3.9, stroke=0, fill=1)
+            yh += 18
+        # cabecalho da impressora e numero da folha
+        bloco = fita[k * por_pag:(k + 1) * por_pag]
+        arq_atual = next((f[3] for f in bloco if f[3]), '')
+        c.setFillColor(FITA)
+        c.setFont('TipoN', 7.4)
+        c.drawString(xl0, H - 26, f'VOASUL VS-1   LISTAGEM DO PROGRAMA   FIRMWARE 01/12/2026   {arq_atual}')
+        c.drawRightString(xl1, H - 26, f'FOLHA {k + 1:03d} / {total_pag:03d}')
+        c.setFont('Tipo', 7)
+        c.drawCentredString(W / 2, 14, f'- {len(PAGINAS)} -')
+        for i, (num, s, tipo, arq, nl) in enumerate(bloco):
+            col, row = divmod(i, nlin)
+            x = xl0 + col * (larg_col + gap)
+            y = y_top - row * lh
+            if tipo == 'cab':
+                if arq:
+                    LISTA_PAG.append((arq, nl, len(PAGINAS)))
+                c.setFillColor(FITA)
+                c.setFont('TipoN', fs)
+                c.drawString(x, y, s[:ncar + 6])
+                continue
+            # fita da impressora: tinta varia um pouco de linha para linha
+            a = rnd.uniform(0.78, 0.95)
+            c.setFillColor(Color(FITA.red, FITA.green, FITA.blue, alpha=a))
+            c.setFont('Tipo', fs)
+            c.drawString(x, y, num)
+            c.drawString(x + 6 * cw, y, s)
+
+
+def parte3_sumario(doc, pagina_idx):
+    """Sumario dos arquivos na folha de rosto da parte III (escrito depois, quando ja ha paginas)."""
+    pg = doc[pagina_idx]
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=(W, H))
+    x0, y0 = ML + 40, H * 0.52 - 92
+    porcol = (len(LISTA_PAG) + 2) // 3
+    for i, (arq, nl, p) in enumerate(LISTA_PAG):
+        col, row = divmod(i, porcol)
+        x = x0 + col * 236
+        y = y0 - row * 11.4
+        maquina(c, x, y, arq, 7.6, 'Tipo', sobe=0.08)
+        maquina(c, x + 196, y, f'{p:>3}', 7.6, 'Tipo', alinha='dir', sobe=0.08)
+    c.save()
+    buf.seek(0)
+    pg.show_pdf_page(pg.rect, fitz.open('pdf', buf.read()), 0)
+
+
 # =============================================================== montagem do PDF
 
 def main():
     c = canvas.Canvas(SAIDA + '.tmp', pagesize=(W, H))
-    c.setTitle('VS-1 - Esquemario e Manual de Servico')
+    c.setTitle('VS-1 - Manual de Uso e Servico')
     c.setAuthor('VoaSul - Departamento Tecnico')
     capa(c)
     expediente(c)
     apresentacao(c)
     idx = indice_placeholder(c)
+    parte(c, 'I', 'MANUAL DE USO', 'para quem vai pilotar', [
+        'Como o conjunto funciona e o que ele precisa, gravar o programa e ligar pela primeira vez, a tela '
+        'de pilotagem, voar passo a passo, testar os motores, o que o drone faz sozinho para se proteger, '
+        'cuidados com a bateria e o painel do piloto no site.'])
+    conheca(c)
+    primeiro_uso(c)
+    tela(c)
+    operacao(c)
+    teste_motores(c)
+    seguranca(c)
+    painel_site(c)
+    parte(c, 'II', 'MANUAL DE SERVIÇO', 'para o técnico e o montador', [
+        'Especificações, diagrama em blocos e esquemas, peças e substitutos, formas de onda e tensões, '
+        'pinagem e guia da placa, ajustes, montagem em fases, mensagens, pesquisa de defeitos, ensaios, '
+        'todos os parâmetros do firmware, o protocolo de rádio e como compilar.'])
     caracteristicas(c)
     blocos(c)
     esquema(c, 0, 'Esquema: potência e motores')
@@ -950,12 +1557,19 @@ def main():
     pinagem(c)
     placa(c)
     ajustes(c)
-    operacao(c)
     montagem(c)
     mensagens(c)
     defeitos(c)
     esquema(c, 2, 'Lista de materiais e ligações (netlist)')
     ensaios(c)
+    parametros(c)
+    protocolo(c)
+    gravar_compilar(c)
+    parte(c, 'III', 'LISTAGEM DO PROGRAMA', 'o código-fonte completo do drone e da estação terra', [
+        'Impressa como saía da impressora matricial: formulário contínuo, número de cada linha à esquerda; '
+        'linha longa continua embaixo com "+". Arquivos e folha onde começam:'])
+    idx3 = len(PAGINAS) - 1
+    listagem(c)
     anotacoes(c)
     contracapa(c)
     c.save()
@@ -967,6 +1581,7 @@ def main():
         clip = fitz.Rect(*recorte) if recorte else None
         doc[pagina].show_pdf_page(alvo, s, pno, clip=clip, keep_proportion=True)
     indice_desenha(doc, idx)
+    parte3_sumario(doc, idx3)
     doc.save(SAIDA, garbage=4, deflate=True)
     os.remove(SAIDA + '.tmp')
     print(f'{SAIDA}: {len(doc)} paginas')

@@ -350,7 +350,9 @@ function show(t){
   // estacao terra: avisa se o drone esta respondendo (pelo ESP-NOW)
   if('terra' in t){
     viaTerra=1;
-    $('st').textContent=t.drone?'terra + drone ok':'terra ok, SEM SINAL DO DRONE';
+    // rota do radio terra->drone: N normal, L longo alcance (eN/eL = % de entrega)
+    const r=t.rota==='L'?' · LONGO ALCANCE '+t.eL+'%':(t.eN!=null?' · rádio '+t.eN+'%':'');
+    $('st').textContent=t.drone?'terra + drone ok'+r:'terra ok, SEM SINAL DO DRONE';
     $('link').classList.toggle('on',!!t.drone);
     return;
   }

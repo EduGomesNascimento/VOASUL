@@ -145,7 +145,15 @@ void platStartAP(const char *ssid, const char *pass) {
   WiFi.mode(WIFI_AP);
   WiFi.softAP(ssid, pass);
 #elif PLATFORM_ESP32
+#if RADIO_LONGO_ALCANCE
+  // AP para o celular (rede reserva) + STA so para a rota de longo alcance da terra (nunca
+  // conecta em rede nenhuma: no AP_STA o radio fica no canal do AP).
+  WiFi.mode(WIFI_AP_STA);
+  esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N |
+                                     WIFI_PROTOCOL_LR);
+#else
   WiFi.mode(WIFI_AP);
+#endif
 #if WIFI_ONLY_11B
   // Antes do softAP, para o AP ja nascer anunciando so as taxas do 11b.
   esp_wifi_set_protocol(WIFI_IF_AP, WIFI_PROTOCOL_11B);

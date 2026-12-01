@@ -1,6 +1,6 @@
 # Controladora de voo — drone VoaSul VS-1
 
-> **Manual (dez/2026):** [`docs/manual/MANUAL_VS1_ESQUEMARIO.pdf`](docs/manual/MANUAL_VS1_ESQUEMARIO.pdf),
+> **Manual (dez/2026):** [`docs/manual/MANUAL_VS1_USO_E_SERVICO.pdf`](docs/manual/MANUAL_VS1_USO_E_SERVICO.pdf) (uso + serviço + listagem do código),
 > esquemário e manual de serviço "estilo antigo" (esquema rev. B, guia da placa, formas de onda,
 > peças e substitutos, montagem, ajustes, operação, defeitos). Gerado por `docs/manual/manual_antigo.py`.
 >

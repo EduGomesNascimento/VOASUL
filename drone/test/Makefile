@@ -25,11 +25,16 @@ SYNTAX_SRC := ../src/bmi160.cpp ../src/bmp280.cpp ../src/ahrs.cpp ../src/pid.cpp
               ../src/avoidance.cpp ../src/battery.cpp ../src/sha1.cpp \
               ../src/websocket.cpp ../src/platform.cpp ../src/opticalflow.cpp ../src/main.cpp
 
-.PHONY: all check syntax flowhw clean sim sim_asan
+.PHONY: all check syntax flowhw rotas clean sim sim_asan
 all: check
 
-check: tests flowhw
+check: tests flowhw rotas
 	./tests
+
+# as duas rotas de radio terra <-> drone (include/rotas.h) contra um radio simulado com perda
+rotas: rotas/teste_rotas.cpp ../include/rotas.h
+	$(CXX) $(CXXFLAGS) -O2 -o rotas/teste_rotas_bin rotas/teste_rotas.cpp
+	./rotas/teste_rotas_bin
 
 # driver do PMW3901 (fluxo optico) contra um sensor simulado em stubs/SPI.h
 flowhw: flowhw.cpp ../src/opticalflow.cpp stubs/stubs.cpp stubs/SPI.h

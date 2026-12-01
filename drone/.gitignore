@@ -2,3 +2,4 @@
 test/tests
 test/flowhw_bin
 cad/__pycache__/
+test/rotas/teste_rotas_bin

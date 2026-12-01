@@ -35,7 +35,7 @@ Lista de compras com marcação (artifact): https://claude.ai/artifact/JfMoUsfyh
 - Barato acima de tudo. Sensores do drone: GY-BMI160 (giroscópio) + GY-BMP280-3.3 (barômetro, já tem).
 - Controle: **app no celular através da estação terra** (`docs/TERRA.md`): ESP32-C3 Super Mini na
   capinha, alimentado pelo celular (USB-C OTG), cria a rede VOASUL-TERRA e serve a página; repassa os
-  comandos ao drone por ESP-NOW (canal 1, prefixo `VS1:`) e devolve a telemetria (`VT1:`). Página:
+  comandos ao drone por ESP-NOW (canal 1, prefixo `VS2:`, duas rotas: normal e Long Range, ver `include/rotas.h`) e devolve a telemetria (`VT2:`). Página:
   dois manches, ALT HOLD (ligado por padrão), POUSAR (bit 8) e telemetria. Sem luva e sem joystick.
   O drone ainda tem a própria rede (VOASUL-DRONE) como reserva.
 - Firmware compila no PlatformIO: `pio run -e esp32dev` (drone) e `pio run -e terra` (terra, código

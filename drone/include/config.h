@@ -119,8 +119,15 @@
 // terra fala com o drone por ESP-NOW. Comandos chegam com o prefixo RADIO_ID (o mesmo
 // pacote "C,..." do celular); a telemetria volta para a terra com o prefixo TELE_ID.
 // Enquanto a terra manda, o celular ligado direto no Wi-Fi do drone so assiste.
-#define RADIO_ID           "VS1:"
-#define TELE_ID            "VT1:"
+// Quadro: prefixo + rota ('N' normal / 'L' longo alcance) + "S<sequencia>:" + texto.
+//   ex.: VS2:NS1234:C,0.000,0.000,0.000,0.540,3      (ver include/rotas.h)
+// Versao 2 (com rota e sequencia): terra e drone precisam estar AMBOS gravados com ela.
+#define RADIO_ID           "VS2:"
+#define TELE_ID            "VT2:"
+#define HELLO_ID           "VH2:"   // drone -> terra, 1 por segundo: endereco da rota longa
+// Segunda rota de radio: ESP-NOW Long Range (250 kbps) pela interface STA, ao lado da
+// normal. 0 = so a rota normal (como antes).
+#define RADIO_LONGO_ALCANCE 1
 #define RADIO_TIMEOUT_MS   300
 
 // ---------------------------------------------------------------- COMANDOS

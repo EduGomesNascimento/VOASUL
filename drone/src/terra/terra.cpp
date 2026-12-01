@@ -6,7 +6,8 @@
 //
 //  - Cria a rede "VOASUL-TERRA" e serve a MESMA pagina de pilotagem do drone
 //    (http://192.168.4.1). O celular manda os comandos "C,..." para a terra.
-//  - Cada comando vai na hora para o drone por ESP-NOW (prefixo RADIO_ID).
+//  - Cada comando vai na hora para o drone por ESP-NOW (prefixo RADIO_ID), por duas rotas:
+//    a normal e a de longo alcance (LR 250 kbps); ve include/rotas.h.
 //  - A telemetria do drone (prefixo TELE_ID) volta para o celular.
 //  - Energia: o proprio celular, por um cabo USB-C OTG.
 //  - LED: aceso = drone respondendo; piscando = sem sinal do drone.
@@ -22,6 +23,7 @@
 #include "websocket.h"
 #include "webui.h"
 #include "icone.h"
+#include "rotas.h"
 
 #ifndef TERRA_TX_POWER
 #define TERRA_TX_POWER WIFI_POWER_8_5dBm
@@ -38,49 +40,113 @@ static WebSocketServer wsServer;
 static portMUX_TYPE  mux = portMUX_INITIALIZER_UNLOCKED;
 static char          teleBuf[256];
 static volatile bool teleNova = false;
-static uint8_t       droneMac[6];
-static volatile bool droneMacNovo = false;
-static bool          droneConhecido = false;
-static uint32_t      ultimaTele = 0, cmds = 0, teles = 0;
+static uint8_t       droneMac[ROTAS][6];        // endereco do drone em cada rota
+static volatile bool droneMacNovo[ROTAS] = {false, false};
+static bool          droneConhecido[ROTAS] = {false, false};
+static Rotas         rotas;                     // por onde mandar os comandos (sob mux)
+static Sequencia     seqTele;                   // descarta telemetria repetida/atrasada (sob mux)
+static uint16_t      seqCmd = 0;
+static uint32_t      ultimaTele = 0, cmds = 0, teles = 0, viaLonga = 0;
 
 // ---------------------------------------------------------------- ESP-NOW
+static void anotaDrone(uint8_t rota, const uint8_t *mac) {
+  if (!droneConhecido[rota] || memcmp(mac, droneMac[rota], 6) != 0) {
+    memcpy(droneMac[rota], mac, 6);
+    droneMacNovo[rota] = true;
+  }
+}
+
 static void recebe(const uint8_t *mac, const uint8_t *data, int len) {
+  if (!mac) return;
+  // "VH2:AABBCCDDEEFF" = o drone avisando o endereco da interface da rota longa
+  const int nh = (int)strlen(HELLO_ID);
+  if (RADIO_LONGO_ALCANCE && len == nh + 12 && memcmp(data, HELLO_ID, nh) == 0) {
+    uint8_t m[6];
+    for (int i = 0; i < 6; i++) {
+      char h[3] = {(char)data[nh + 2 * i], (char)data[nh + 2 * i + 1], 0};
+      m[i] = (uint8_t)strtoul(h, nullptr, 16);
+    }
+    portENTER_CRITICAL(&mux);
+    anotaDrone(ROTA_LONGA, m);
+    portEXIT_CRITICAL(&mux);
+    return;
+  }
   const int n = (int)strlen(TELE_ID);
-  if (len <= n || len >= (int)sizeof(teleBuf) || memcmp(data, TELE_ID, n) != 0) return;
+  if (len <= n + 4 || len >= (int)sizeof(teleBuf) + n || memcmp(data, TELE_ID, n) != 0) return;
+  char linha[sizeof(teleBuf) + 8];
+  memcpy(linha, data + n, len - n);
+  linha[len - n] = '\0';
+  const uint8_t rota = linha[0] == 'L' ? ROTA_LONGA : (linha[0] == 'N' ? ROTA_NORMAL : 0xFF);
+  uint16_t seq;
+  const char *json = rota < ROTAS ? rotaLeSeq(linha + 1, seq) : nullptr;
+  if (!json || strlen(json) >= sizeof(teleBuf)) return;
+  const uint32_t agora = millis();
   portENTER_CRITICAL(&mux);
-  memcpy(teleBuf, data + n, len - n);
-  teleBuf[len - n] = '\0';
-  teleNova = true;
-  if (mac && (!droneConhecido || memcmp(mac, droneMac, 6) != 0)) {
-    memcpy(droneMac, mac, 6);
-    droneMacNovo = true;
+  rotas.rx(rota, agora);
+  anotaDrone(rota, mac);
+  if (seqTele.aceita(seq, agora)) {
+    strcpy(teleBuf, json);
+    teleNova = true;
+    if (rota == ROTA_LONGA) viaLonga++;
   }
   portEXIT_CRITICAL(&mux);
 }
+
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
 static void onEspNow(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
   recebe(info ? info->src_addr : nullptr, data, len);
 }
+static void onEnviado(const esp_now_send_info_t *info, esp_now_send_status_t st) {
+  const uint8_t *mac = info ? info->des_addr : nullptr;
 #else
 static void onEspNow(const uint8_t *mac, const uint8_t *data, int len) { recebe(mac, data, len); }
+static void onEnviado(const uint8_t *mac, esp_now_send_status_t st) {
 #endif
+  if (!mac) return;
+  portENTER_CRITICAL(&mux);
+  for (uint8_t r = 0; r < ROTAS; r++)                 // broadcast nao tem confirmacao: nao conta
+    if (droneConhecido[r] && memcmp(mac, droneMac[r], 6) == 0) rotas.ack(r, st == ESP_NOW_SEND_SUCCESS, millis());
+  portEXIT_CRITICAL(&mux);
+}
 
-static void addPeer(const uint8_t *mac) {
+static bool addPeer(const uint8_t *mac, uint8_t rota) {
   esp_now_peer_info_t p = {};
   memcpy(p.peer_addr, mac, 6);
   p.channel = WIFI_CHANNEL;
-  p.ifidx = WIFI_IF_AP;
-  esp_now_add_peer(&p);
+  p.ifidx = rota == ROTA_LONGA ? WIFI_IF_STA : WIFI_IF_AP;
+  bool ok = esp_now_add_peer(&p) == ESP_OK;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  if (ok && rota == ROTA_LONGA) {
+    esp_now_rate_config_t rc = {};
+    rc.phymode = WIFI_PHY_MODE_LR;
+    rc.rate = WIFI_PHY_RATE_LORA_250K;
+    ok = esp_now_set_peer_rate_config(mac, &rc) == ESP_OK;
+  }
+#endif
+  return ok;
 }
 
-// Comando do celular -> drone. Antes de conhecer o drone vai em broadcast; depois, direto
-// para ele (assim o radio confirma a entrega e repete se perder).
+// Comando do celular -> drone. Antes de conhecer o drone vai em broadcast pela rota normal;
+// depois, direto (o radio confirma a entrega e repete se perder), pela(s) rota(s) que o
+// Rotas escolher. Mesma sequencia nas duas: o drone usa a primeira que chegar.
 static void onWsText(const char *line) {
   if ((line[0] != 'C' && line[0] != 'M') || line[1] != ',') return;   // comando ou teste de motor
-  char buf[96];
-  const int n = snprintf(buf, sizeof(buf), RADIO_ID "%s", line);
-  if (n <= 0 || n >= (int)sizeof(buf)) return;
-  esp_now_send(droneConhecido ? droneMac : BROADCAST, (const uint8_t *)buf, n);
+  uint8_t mac[ROTAS][6];
+  bool conhecido[ROTAS];
+  portENTER_CRITICAL(&mux);
+  const uint8_t m = rotas.escolhe(millis());
+  memcpy(mac, droneMac, sizeof(mac));
+  memcpy(conhecido, droneConhecido, sizeof(conhecido));
+  portEXIT_CRITICAL(&mux);
+  const uint16_t seq = ++seqCmd;
+  for (uint8_t r = 0; r < ROTAS; r++) {
+    if (!(m & (1u << r))) continue;
+    if (r == ROTA_LONGA && !conhecido[r]) continue;
+    char buf[110];
+    const int n = snprintf(buf, sizeof(buf), RADIO_ID "%cS%u:%s", r ? 'L' : 'N', (unsigned)seq, line);
+    if (n <= 0 || n >= (int)sizeof(buf)) return;
+    esp_now_send(conhecido[r] ? mac[r] : BROADCAST, (const uint8_t *)buf, n);
+  }
   cmds++;
 }
 
@@ -152,10 +218,17 @@ void setup() {
   WiFi.setTxPower(TERRA_TX_POWER);
   WiFi.setSleep(false);
   esp_wifi_set_channel(WIFI_CHANNEL, WIFI_SECOND_CHAN_NONE);
+#if RADIO_LONGO_ALCANCE
+  // a STA (que nunca conecta em rede nenhuma) carrega a rota de longo alcance; o AP do celular
+  // continua em b/g/n normal
+  esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N |
+                                     WIFI_PROTOCOL_LR);
+#endif
 
   if (esp_now_init() != ESP_OK) Serial.println("[TERRA] ESP-NOW falhou");
   esp_now_register_recv_cb(onEspNow);
-  addPeer(BROADCAST);
+  esp_now_register_send_cb(onEnviado);
+  addPeer(BROADCAST, ROTA_NORMAL);
 
   http.begin();
   wsServer.begin(WS_PORT);
@@ -168,15 +241,23 @@ void loop() {
   serveHttp();
   wsServer.poll();
 
-  if (droneMacNovo) {                       // o drone respondeu: passa a falar direto com ele
+  for (uint8_t r = 0; r < ROTAS; r++) {     // o drone respondeu: passa a falar direto com ele
+    if (!droneMacNovo[r]) continue;
     uint8_t mac[6];
     portENTER_CRITICAL(&mux);
-    memcpy(mac, droneMac, 6);
-    droneMacNovo = false;
+    memcpy(mac, droneMac[r], 6);
+    droneMacNovo[r] = false;
     portEXIT_CRITICAL(&mux);
-    addPeer(mac);
-    droneConhecido = true;
-    Serial.printf("[TERRA] drone %02X:%02X:%02X:%02X:%02X:%02X\n", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    static uint8_t peerMac[ROTAS][6];
+    if (droneConhecido[r]) esp_now_del_peer(peerMac[r]);   // drone trocado (ou religado): troca o peer
+    memcpy(peerMac[r], mac, 6);
+    const bool ok = addPeer(mac, r);
+    portENTER_CRITICAL(&mux);
+    droneConhecido[r] = ok;
+    if (r == ROTA_LONGA) rotas.conhecida[ROTA_LONGA] = ok;
+    portEXIT_CRITICAL(&mux);
+    Serial.printf("[TERRA] drone, rota %s: %02X:%02X:%02X:%02X:%02X:%02X%s\n", r ? "LONGA" : "normal",
+                  mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], ok ? "" : " (FALHOU)");
   }
   if (teleNova) {                            // telemetria do drone -> celular
     char json[sizeof(teleBuf)];
@@ -193,13 +274,21 @@ void loop() {
   static uint32_t status = 0;
   if (millis() - status > 500) {             // estado do enlace para a pagina
     status = millis();
+    portENTER_CRITICAL(&mux);
+    const uint8_t pri = rotas.principal;
+    const int eN = (int)(rotas.entrega[ROTA_NORMAL] * 100), eL = (int)(rotas.entrega[ROTA_LONGA] * 100);
+    const bool lc = droneConhecido[ROTA_LONGA];
+    portEXIT_CRITICAL(&mux);
     if (wsServer.clientCount()) {
-      char s[48];
-      snprintf(s, sizeof(s), "{\"terra\":1,\"drone\":%d}", droneOk ? 1 : 0);
+      char s[96];
+      snprintf(s, sizeof(s), "{\"terra\":1,\"drone\":%d,\"rota\":\"%c\",\"eN\":%d,\"eL\":%d}",
+               droneOk ? 1 : 0, pri ? 'L' : 'N', eN, lc ? eL : -1);
       wsServer.broadcast(s);
     }
-    Serial.printf("[TERRA] celular %u | comandos %lu | telemetria %lu | drone %s\n", wsServer.clientCount(),
-                  (unsigned long)cmds, (unsigned long)teles, droneOk ? "ok" : "sem sinal");
+    Serial.printf("[TERRA] celular %u | comandos %lu | telemetria %lu (longa %lu) | drone %s | rota %s, "
+                  "entrega normal %d%% longa %d%% | trocas %lu\n", wsServer.clientCount(), (unsigned long)cmds,
+                  (unsigned long)teles, (unsigned long)viaLonga, droneOk ? "ok" : "sem sinal",
+                  pri ? "LONGA" : "normal", eN, lc ? eL : -1, (unsigned long)rotas.trocas);
   }
   led(droneOk || (millis() / 250) % 2);
   delay(1);
