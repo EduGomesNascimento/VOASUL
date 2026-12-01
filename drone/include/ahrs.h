@@ -49,4 +49,5 @@ public:
 private:
   float q0 = 1, q1 = 0, q2 = 0, q3 = 0;
   float eIx = 0, eIy = 0, eIz = 0;
+  bool  aligned = false;   // false ate a 1a leitura valida do acelerometro
 };

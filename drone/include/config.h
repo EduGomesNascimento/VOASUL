@@ -59,6 +59,7 @@
 #define VBAT_ADC_SCALE     1.0f      // ajuste fino: tensao_real / tensao_lida
 #define VBAT_WARN_V        3.55f
 #define VBAT_CRITICAL_V    3.35f
+#define VBAT_SAG_COMP_V    0.45f     // queda estimada da celula com throttle 100% (ver battery.cpp)
 
 // ---------------------------------------------------------------- ULTRASSOM
 // A placa tem os conectores do sonar (J2, 2x HC-SR04) e do IR (J3, 2x FC-51).
@@ -164,8 +165,14 @@
 #define AHRS_MAHONY_KI     0.005f
 
 // ---------------------------------------------------------------- OBSTACULOS
-#define AVOID_FRONT_STOP_M     0.35f  // recuo maximo
-#define AVOID_FRONT_SLOW_M     0.90f  // onde o recuo comeca
+#define AVOID_FRONT_STOP_M     0.50f  // distancia em que o drone para (mais perto: recua)
+#define AVOID_FRONT_SLOW_M     2.50f  // a partir daqui o sonar da frente comeca a frear
+#define AVOID_DECEL_MS2        1.20f  // desaceleracao planejada (bem abaixo dos ~2 m/s2 de 12 graus)
+#define AVOID_LATENCIA_S       0.40f  // atraso entre o sonar ver e o drone comecar a frear
+#define AVOID_KV_DEG           14.0f  // graus de freio por m/s acima da velocidade permitida
+// Com o DESVIO ligado o nariz nao abaixa mais que isto: o HC-SR04 tem feixe de ~15 graus e,
+// com o drone muito inclinado para a frente, passa a medir o CHAO e nao ve a parede.
+#define AVOID_MAX_FWD_TILT_DEG 10.0f
 #define AVOID_MAX_TILT_DEG     12.0f
 #define AVOID_IR_TILT_DEG      8.0f
 

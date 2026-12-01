@@ -11,6 +11,7 @@ void AHRS::reset() {
   eIx = eIy = eIz = 0;
   roll = pitch = yaw = 0;
   rollRate = pitchRate = yawRate = 0;
+  aligned = false;
 }
 
 void AHRS::update(float gxs, float gys, float gzs,
@@ -35,6 +36,15 @@ void AHRS::update(float gxs, float gys, float gzs,
   if (norm > 0.6f && norm < 1.4f) {
     const float inv = 1.0f / norm;
     const float axn = bax * inv, ayn = bay * inv, azn = baz * inv;
+
+    // Primeira leitura depois do reset: comeca JA na inclinacao medida, em vez de
+    // partir do nivel e convergir devagar (Kp baixo leva segundos). Sem isso, um drone
+    // ligado inclinado apareceria "nivelado" por um tempo e passaria na checagem de armar.
+    if (!aligned && azn > -0.9f) {
+      const float n = sqrtf(2.0f * (1.0f + azn));
+      q0 = (1.0f + azn) / n; q1 = ayn / n; q2 = -axn / n; q3 = 0.0f;
+      aligned = true;
+    }
 
     // Direcao da vertical estimada pelo quaternion atual (3a linha de R)
     const float vx = 2.0f * (q1 * q3 - q0 * q2);

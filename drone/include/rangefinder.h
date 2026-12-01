@@ -53,6 +53,7 @@ public:
   float frontDistance  = -1.0f;   // metros
   bool  groundValid    = false;
   bool  frontValid     = false;
+  uint32_t frontStampMs = 0;      // millis() da ultima leitura valida da frente (muda = leitura nova)
   bool  irLeft         = false;
   bool  irRight        = false;
 

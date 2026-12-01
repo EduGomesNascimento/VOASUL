@@ -63,8 +63,11 @@ static bool  altHoldPrev = false;
 static uint32_t landStartMs = 0;
 static uint32_t tiltBadMs = 0;
 static float    lastThrottle = 0;      // throttle comum mandado ao mixer no ultimo passo
+static bool     noAr = false;          // ja saiu do chao neste voo? (ver runControl)
+static float    throttleMedio = 0;     // throttle "de pairar" medido: media de ~1 s, ja sem a inclinacao
 static uint32_t groundSinceMs = 0;     // pouso: desde quando parece estar no chao
 static uint32_t sonarRenteMs = 0;      // pouso: ultima leitura do sonar rente ao chao (< 8 cm)
+static uint32_t sonarBaixoMs = 0;     // desde quando o sonar le < 6 cm no pouso (0 = nao esta)
 static volatile uint16_t loopHz = 0;
 
 // ---------------------------------------------------------------- utilidades
@@ -137,12 +140,22 @@ static void flightInit() {
   imu.setBus(platI2C2Begin(PIN_I2C2_SDA, PIN_I2C2_SCL, I2C_CLOCK_HZ));
 #endif
 
-  if (!imu.begin(BMI160_I2C_ADDR)) {
+  // Ate 3 tentativas: um NACK isolado no I2C (ruido dos motores, mau contato passageiro)
+  // no meio da inicializacao nao pode condenar o voo inteiro.
+  bool imuOk = false;
+  for (uint8_t k = 0; k < 3 && !imuOk; k++) {
+    imuOk = imu.begin(BMI160_I2C_ADDR);
+    if (!imuOk) delay(50);
+  }
+  if (!imuOk) {
     setState(ST_FATAL, "BMI160 nao respondeu - verifique I2C e o endereco");
     return;
   }
 
-  baroOk = baro.begin(BMP280_I2C_ADDR);
+  for (uint8_t k = 0; k < 3 && !baroOk; k++) {   // idem: sem barometro o ALT HOLD so tem o sonar
+    baroOk = baro.begin(BMP280_I2C_ADDR);
+    if (!baroOk) delay(50);
+  }
   if (!baroOk) {
     // Da para voar so com o ultrassom abaixo de 3 m; o que se perde e o
     // alt-hold acima disso. Nao e motivo para abortar.
@@ -182,17 +195,21 @@ static void flightInit() {
 
 static void resetControllers();
 
-// Entra no pouso automatico. No modo manual o hoverThrottle nao foi aprendido (fica no
-// 0,50 do armar); partir dele faria o drone despencar ate o PID compensar. O throttle
-// que o piloto estava usando e uma estimativa muito melhor do de pairar.
+// Entra no pouso automatico. O pouso parte do throttle de pairar; o que o drone estava
+// de fato usando no ultimo segundo e a melhor estimativa dele. No modo manual o
+// hoverThrottle nem foi aprendido, e no ALT HOLD o aprendizado e lento: com a bateria
+// caindo rapido (bateria critica) ele fica para tras e o drone despencaria no inicio
+// do pouso ate o PID compensar.
 static void iniciaPouso(const ControlInput &cmd, const char *msg) {
-  if (!cmd.altHold && lastThrottle > 0.20f) {
-    hoverThrottle = constrain(lastThrottle * ahrs.tiltCos, 0.20f, 0.85f);
+  (void)cmd;
+  if (throttleMedio > 0.20f) {
+    hoverThrottle = constrain(throttleMedio, 0.20f, 0.85f);
   }
   pidAltVz.reset();
   landStartMs = millis();
   groundSinceMs = 0;
   sonarRenteMs = 0;
+  sonarBaixoMs = 0;
   setState(ST_LANDING, msg);
 }
 
@@ -209,6 +226,24 @@ static void runControl(const ControlInput &cmd, float dt) {
     return;
   }
 
+  // ---- manual com o throttle no zero: motores em idle, sem PID ----
+  // No chao, armado, o PID tentaria "corrigir" o vies do giroscopio e um piso torto
+  // girando motores acima do idle (e a integral cresceria sem o drone poder se mexer).
+  // Com o manche de throttle embaixo o piloto quer os motores parados no idle.
+  if (state != ST_LANDING && !cmd.altHold && cmd.throttle < 0.05f) {
+    resetControllers();
+    lastThrottle = 0.0f;
+    motors.mix(0.0f, 0.0f, 0.0f, 0.0f, dt);
+    return;
+  }
+
+  // ---- ja decolou? ----
+  // Ainda no chao o drone nao consegue inclinar: qualquer setpoint de angulo (desvio por
+  // IR com uma parede ao lado, fluxo optico, piso torto) so faria a integral do PID
+  // crescer contra o chao e o drone sairia CAPOTANDO na decolagem. Ate sair do chao:
+  // sem desvio, sem fluxo optico e com o I dos PIDs de atitude no zero.
+  if (!noAr && ((range.groundValid && range.groundDistance > 0.10f) || altEst.altitude > 0.40f)) noAr = true;
+
   // ---- setpoints de atitude vindos do piloto ----
   float rollSp  = cmd.roll  * MAX_ANGLE_DEG;
   float pitchSp = cmd.pitch * MAX_ANGLE_DEG;
@@ -223,13 +258,13 @@ static void runControl(const ControlInput &cmd, float dt) {
   {
     const bool sticksFree = fabsf(cmd.roll) < 0.08f && fabsf(cmd.pitch) < 0.08f;
     const bool avoidQuiet = fabsf(avoid.frontBias) < 0.5f && fabsf(avoid.sideBias) < 0.5f;
-    flowHold.update(flowEst, (sticksFree || landing) && avoidQuiet, dt);
+    flowHold.update(flowEst, noAr && (sticksFree || landing) && avoidQuiet, dt);
     rollSp  += flowHold.rollBias;
     pitchSp += flowHold.pitchBias;
   }
 
   // ---- desvio de obstaculos ----
-  avoid.setEnabled(cmd.avoid && !landing);
+  avoid.setEnabled(cmd.avoid && !landing && noAr);
   avoid.apply(range, rollSp, pitchSp, dt);
 
   // ---- malha externa: angulo -> velocidade angular ----
@@ -241,6 +276,7 @@ static void runControl(const ControlInput &cmd, float dt) {
   // ---- malha interna: velocidade angular -> motores ----
   // O AHRS ja entrega as taxas na mesma convencao dos angulos (ver ahrs.h);
   // nao ha sinal para inverter aqui.
+  if (!noAr) { pidRateRoll.zeraIntegral(); pidRatePitch.zeraIntegral(); pidRateYaw.zeraIntegral(); }
   const float uRoll  = pidRateRoll.update(rollRateSp,   ahrs.rollRate,  dt);
   const float uPitch = pidRatePitch.update(pitchRateSp, ahrs.pitchRate, dt);
   const float uYaw   = pidRateYaw.update(yawRateSp,     ahrs.yawRate,   dt);
@@ -295,6 +331,7 @@ static void runControl(const ControlInput &cmd, float dt) {
   throttle = constrain(throttle, 0.0f, MOTOR_MAX);
 
   lastThrottle = throttle;
+  throttleMedio += (throttle * ahrs.tiltCos - throttleMedio) * constrain(dt, 0.0f, 0.05f);
   motors.mix(throttle, uRoll, uPitch, uYaw, dt);
   altHoldPrev = cmd.altHold && !landing;
 }
@@ -375,7 +412,7 @@ static void flightStep() {
   altEst.update(range.groundDistance, range.groundValid,
                 baroOk ? baro.altitude : 0.0f, ahrs.earthAccZ, dt);
 
-  batt.update();
+  batt.update((state == ST_ARMED || state == ST_LANDING) ? lastThrottle : 0.0f);
 
   // --- comando do piloto ---
   ControlInput cmd;
@@ -406,6 +443,8 @@ static void flightStep() {
           // decolagem em ALT HOLD responder logo. So o boot comeca do 0,50.
           motors.setEnabled(true);
           motors.armStart();
+          noAr = false;
+          throttleMedio = hoverThrottle;   // ate medir, a media parte do valor aprendido
           tiltBadMs = 0;
           setState(ST_ARMED, "subindo os motores...");
         }
@@ -477,11 +516,18 @@ static void flightStep() {
       // 12 cm, como era, o drone era desligado ainda no ar e caia esses 12 cm.
       // O HC-SR04 nao mede abaixo de ~3 cm: rente ao chao a leitura some. "Estava a menos de
       // 8 cm e parou de medir" e toque (no pior caso o drone esta a 3 cm do chao).
+      // As duas condicoes precisam durar um pouco: a 0,4 m/s o drone ainda esta 3-5 cm no ar
+      // quando o sonar passa de 6 cm, e cortar ali e deixa-lo cair esse resto (~1 m/s no
+      // chao). 150-250 ms depois ele ja encostou.
       if (range.groundValid && range.groundDistance < 0.08f) sonarRenteMs = millis();
+      if (range.groundValid) {
+        if (range.groundDistance < 0.06f) { if (sonarBaixoMs == 0) sonarBaixoMs = millis(); }
+        else sonarBaixoMs = 0;
+      }
       const bool sumiuRente = sonarRenteMs != 0 && !range.groundValid &&
-                              millis() - sonarRenteMs > 150 && millis() - sonarRenteMs < 1500;
-      const bool tocouSonar = emPouso > 300 &&
-                              ((range.groundValid && range.groundDistance < 0.06f) || sumiuRente);
+                              millis() - sonarRenteMs > 250 && millis() - sonarRenteMs < 1500;
+      const bool baixoFirme = sonarBaixoMs != 0 && millis() - sonarBaixoMs > 150;
+      const bool tocouSonar = emPouso > 300 && (baixoFirme || sumiuRente);
       const bool tocou = groundSinceMs != 0 && millis() - groundSinceMs > 800;
       // Teto de seguranca: com medida, 60 s (desce 20 m a 0,35 m/s); sem nenhuma medida
       // de altura, a rampa cega leva o throttle a zero em 4 s e corta aos 6 s.

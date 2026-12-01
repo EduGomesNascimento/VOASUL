@@ -162,6 +162,7 @@ void Rangefinders::update(float temperatureC, float tiltCos, float tiltDeg) {
 
   frontValid = sFront.isValid();
   frontDistance = frontValid ? sFront.distance : -1.0f;
+  frontStampMs = sFront.lastValidMs;
 
   irLeft  = irL.detected();
   irRight = irR.detected();

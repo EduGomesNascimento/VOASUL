@@ -7,9 +7,10 @@
 class Battery {
 public:
   void  begin();
-  void  update();
+  void  update(float carga = 0.0f);   // carga = throttle medio dos motores (0..1)
 
-  float voltage = 4.2f;
+  float voltage = 4.2f;      // medida no terminal (filtrada)
+  float compensada = 4.2f;   // estimativa sem a queda pela corrente dos motores
   bool  warning  = false;   // abaixo de VBAT_WARN_V
   bool  critical = false;   // abaixo de VBAT_CRITICAL_V -> pouso automatico
 

@@ -4,9 +4,11 @@
 
 // Desvio de obstaculos: soma uma inclinacao de fuga aos setpoints de angulo.
 //
-// - Ultrassom frontal: recuo proporcional entre AVOID_FRONT_SLOW_M e
-//   AVOID_FRONT_STOP_M. Tambem limita o avanco pedido pelo piloto, em vez de
-//   apenas empurrar para tras: assim o drone nao "briga" com o comando.
+// - Ultrassom frontal: freia pela VELOCIDADE de aproximacao. A cada distancia d ate a
+//   parede existe uma velocidade maxima que ainda da para parar antes de
+//   AVOID_FRONT_STOP_M (v = raiz(2 a (d - stop))); o que passar disso vira inclinacao
+//   para tras. Mais perto que o stop, empurra para tras pela distancia. O avanco
+//   pedido pelo piloto tambem vai sumindo ao se aproximar, para os dois nao brigarem.
 // - IR esquerdo/direito: sao digitais (so ligado/desligado), entao geram um
 //   degrau lateral fixo para o lado oposto, com rampa para nao ser brusco.
 
@@ -26,4 +28,7 @@ private:
   bool  _enabled = true;
   float _frontRamp = 0;
   float _sideRamp  = 0;
+  float _prevDist = -1;        // ultima leitura da frente
+  uint32_t _prevStamp = 0;
+  float _vFecha = 0;           // m/s, > 0 = aproximando da parede
 };

@@ -18,6 +18,7 @@ public:
              float dLpfHz = 0.0f);
   float update(float setpoint, float measurement, float dt);
   void  reset();
+  void  zeraIntegral() { i = 0; }   // segura o I no zero (drone ainda no chao)
   void  setGains(float kp, float ki, float kd) { _kp = kp; _ki = ki; _kd = kd; }
 
   float p = 0, i = 0, d = 0;   // termos expostos para telemetria/ajuste

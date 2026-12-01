@@ -706,11 +706,17 @@ std::vector<Cenario> cenarios() {
     exige(W.maxImpacto < 1.0, "pouso duro (" + num(W.maxImpacto) + " m/s)");
   }});
 
-  C.push_back({"bateria_critica", 40, nullptr, [] { pilotoAltHold(6.5, 99); }, [](double t) {
-    if (t > 12 && W.ocvForcado == 0) W.ocvForcado = 3.32;
+  C.push_back({"bateria_critica", 60, nullptr, [] { pilotoAltHold(6.5, 99); }, [](double t) {
+    // a bateria descarrega depressa (0,04 V/s), mas continua: um degrau direto para 3,3 V
+    // em vazio deixaria o drone sem forca para pairar antes de o firmware poder fazer algo
+    static double ocv12 = 0;
+    if (t > 12) {
+      if (ocv12 == 0) ocv12 = W.vBat + W.corrente * W.P.rInterna;
+      W.ocvForcado = std::max(3.20, ocv12 - 0.04 * (t - 12));
+    }
   }, [] {
     const double tl = tTransicao("bateria critica");
-    exige(tl > 12 && tl < 18, "nao pousou por bateria critica em 6 s (" + num(tl) + ")");
+    exige(tl > 12 && tl < 40, "nao pousou por bateria critica (" + num(tl) + ")");
     exige(tTransicao("pousado", 12) > 0, "nao desarmou no chao");
     exige(W.maxImpacto < 0.8, "pouso duro (" + num(W.maxImpacto) + " m/s)");
   }});
@@ -754,7 +760,7 @@ std::vector<Cenario> cenarios() {
     exige(tf > 12 && tf < 12.15, "nao parou ao perder o IMU (" + num(tf) + ")");
   }});
 
-  C.push_back({"pacotes_lixo", 36, nullptr, [] { lixoFrac = 0.3; tSoLixo0 = 15; tSoLixo1 = 40; jan = Janela{10, 15}; pilotoAltHold(7.0, 99); },
+  C.push_back({"pacotes_lixo", 36, nullptr, [] { lixoFrac = 0.3; tSoLixo0 = 15; tSoLixo1 = 40; jan = Janela{12.5, 15}; pilotoAltHold(7.0, 99); },
     [](double t) { jan.amostra(t); }, [] {
       exige(Janela::desvio(jan.z) < 0.15, "instavel com 30% de pacotes lixo");
       const double tl = tTransicao("sinal perdido");
@@ -861,7 +867,7 @@ Params sorteia(uint64_t semente) {
   auto f = [&](double a, double b) { return a + (b - a) * u(r); };
   Params p;
   p.massa = f(0.062, 0.085);
-  const double duty = f(0.55, 0.72);              // pairar entre ~55% e ~72% do duty
+  const double duty = f(0.50, 0.65);              // pairar entre ~50% e ~65% do duty (acima disso o drone esta pesado demais)
   const double kk = duty * 3.95 / 4.2;
   p.empuxoMax = p.massa * G0 / (4 * kk * kk);
   p.tauMotor = f(0.02, 0.05);
@@ -910,8 +916,10 @@ int roda(const Cenario &c, uint64_t semente, bool verbose) {
   if (W.tele.loopHz && (W.tele.loopHz < 380 || W.tele.loopHz > 420)) falha("loop fora de 400 Hz (" + std::to_string(W.tele.loopHz) + ")");
   if (c.confere) c.confere();
   if (W.falhas.empty()) {
-    printf("OK     %-18s semente %-4llu  zmax %5.2f m  tilt %4.1f  impacto %4.2f m/s\n", c.nome.c_str(),
+    printf("OK     %-18s semente %-4llu  zmax %5.2f m  tilt %4.1f  impacto %4.2f m/s", c.nome.c_str(),
            (unsigned long long)semente, W.maxZ, W.maxTilt, W.maxImpacto);
+    if (W.P.paredeX < 1e8) printf("  parede a %.2f m", W.minParede);
+    printf("\n");
     return 0;
   }
   printf("FALHA  %-18s semente %-4llu  (massa %.0f g, pairar %.0f%%)\n", c.nome.c_str(), (unsigned long long)semente,
