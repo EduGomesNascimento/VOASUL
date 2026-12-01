@@ -57,7 +57,7 @@ bool parseCommand(const char *line, ControlInput &cmd, uint32_t nowMs) {
 bool parseMotorTest(const char *line, ControlInput &cmd, uint32_t nowMs) {
   if (!line || line[0] != 'M' || line[1] != ',') return false;
   const char *p = line + 2;
-  if (*p < '0' || *p > '3' || p[1] != ',') return false;
+  if (*p < '0' || *p > '4' || p[1] != ',') return false;   // 4 = os quatro juntos
   const int8_t motor = (int8_t)(*p - '0');
   p += 2;
   for (const char *c = p; *c; c++) {             // so numero decimal simples

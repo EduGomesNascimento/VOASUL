@@ -63,8 +63,16 @@ button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
 #mtx button.on{background:#da3633;border-color:#da3633;color:#fff}
 #mtx button.on small{color:#fff}
 #mtx:not(.ok) button{opacity:.35}
+#mtx button[data-m="4"]{grid-column:1/3}
 .lin{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #mtp{flex:1;min-width:140px}
+/* paisagem: painel dos motores numa tela so (vem por ultimo para valer sobre as regras do #mt) */
+@media (orientation:landscape) and (max-height:500px){
+  #mt{padding:8px 12px;gap:6px} #mt .aviso{padding:5px 8px;font-size:12px}
+  #mtx{grid-template-columns:repeat(5,1fr);max-width:none}
+  #mtx button{padding:12px 4px;font-size:15px} #mtx button[data-m="4"]{grid-column:auto}
+  #mt > div:last-child{display:none}
+}
 </style></head><body>
 
 <header>
@@ -81,9 +89,15 @@ button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
 <div id="gire">Deite o celular para pilotar melhor &#8635;</div>
 <div id="mt">
   <div class="lin"><h3>Teste dos motores</h3><button id="mtf" style="margin-left:auto">FECHAR</button></div>
-  <div class="aviso"><b>SEM HELICE.</b> Drone desarmado, preso na mao ou na mesa. Segure o botao do motor:
-  ele gira enquanto o dedo estiver em cima. Olhe de CIMA e confira o sentido.</div>
-  <label class="lin"><input type="checkbox" id="mtok"> Tirei as 4 helices</label>
+  <div class="lin">
+    <button id="mm1" class="on">SENTIDO (sem helice)</button>
+    <button id="mm2">FORCA TOTAL (empuxo)</button>
+  </div>
+  <div class="aviso" id="mta1"><b>SEM HELICE.</b> Drone desarmado, preso na mao ou na mesa. Segure o botao do motor:
+  ele gira enquanto o dedo estiver em cima. Olhe de CIMA e confira o sentido. Ate 30%.</div>
+  <div class="aviso" id="mta2" style="display:none"><b>COM HELICE, DRONE PRESO.</b> De cabeca para baixo em cima de um peso,
+  na balanca (fase 8). Oculos, maos e rosto longe. Acima de 30% cada aperto dura no maximo 3 s.</div>
+  <label class="lin"><input type="checkbox" id="mtok"> <span id="mtokt">Tirei as 4 helices</span></label>
   <div class="lin">Potencia <input type="range" id="mtp" min="5" max="30" value="10"> <b id="mtv">10%</b></div>
   <div style="text-align:center;color:#3fb950;font-size:12px">&#9650; FRENTE (lado do MT3608)</div>
   <div id="mtx">
@@ -91,6 +105,7 @@ button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
     <button data-m="0">FR<small>frente-direita<br>gira ANTI-HORARIO &#8634;</small></button>
     <button data-m="2">RL<small>tras-esquerda<br>gira ANTI-HORARIO &#8634;</small></button>
     <button data-m="1">RR<small>tras-direita<br>gira HORARIO &#8635;</small></button>
+    <button data-m="4">OS 4 JUNTOS<small>teste de empuxo na balanca</small></button>
   </div>
   <div style="font-size:12px;color:#8b949e">Girou ao contrario: troque os dois fios daquele motor. Girou outro motor:
   confira as soldas dos fios. Nao girou: veja o MOSFET e a solda (manual, guia de defeitos).</div>
@@ -267,12 +282,25 @@ document.getElementById('motores').onclick=()=>{
 };
 document.getElementById('mtf').onclick=()=>{ S.mt=-1; MT.classList.remove('on'); };
 MTOK.onchange=()=>MTX.classList.toggle('ok',MTOK.checked);
-document.getElementById('mtp').oninput=e=>document.getElementById('mtv').textContent=e.target.value+'%';
+const MTP=document.getElementById('mtp');
+MTP.oninput=e=>document.getElementById('mtv').textContent=e.target.value+'%';
+function modoTeste(forca){
+  document.getElementById('mm1').classList.toggle('on',!forca);
+  document.getElementById('mm2').classList.toggle('on',forca);
+  document.getElementById('mta1').style.display=forca?'none':'';
+  document.getElementById('mta2').style.display=forca?'':'none';
+  document.getElementById('mtokt').textContent=forca?'O drone esta PRESO e ninguem perto das helices':'Tirei as 4 helices';
+  MTOK.checked=false; MTX.classList.remove('ok');
+  MTP.max=forca?95:30; if(+MTP.value>+MTP.max) MTP.value=MTP.max;
+  MTP.oninput({target:MTP});
+}
+document.getElementById('mm1').onclick=()=>modoTeste(false);
+document.getElementById('mm2').onclick=()=>modoTeste(true);
 MTX.querySelectorAll('button').forEach(b=>{
   const solta=()=>{ S.mt=-1; b.classList.remove('on'); };
   b.addEventListener('pointerdown',e=>{
     e.preventDefault();
-    if(!MTOK.checked){ msg('Marque "Tirei as 4 helices" primeiro.'); return; }
+    if(!MTOK.checked){ msg('Marque a confirmacao de seguranca primeiro.'); return; }
     if(S.arm) return;
     S.mt=+b.dataset.m; b.classList.add('on'); b.setPointerCapture(e.pointerId);
   });
@@ -284,7 +312,7 @@ MTX.querySelectorAll('button').forEach(b=>{
 setInterval(()=>{
   if(!ws||ws.readyState!==1) return;
   if(S.mt>=0 && !S.arm){
-    ws.send('M,'+S.mt+','+(document.getElementById('mtp').value/100).toFixed(2));
+    ws.send('M,'+S.mt+','+(MTP.value/100).toFixed(2));
     return;
   }
   const f=(S.arm?1:0)|(S.alt?2:0)|(S.av?4:0)|(S.land?8:0);

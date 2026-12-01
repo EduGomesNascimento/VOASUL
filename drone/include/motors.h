@@ -14,7 +14,7 @@ public:
   void mix(float throttle, float roll, float pitch, float yaw, float dt);
 
   void stop();                       // corta tudo, motores em 0
-  // Teste de bancada: so o motor idx gira com o duty dado, os outros parados, sem mixer.
+  // Teste de bancada: so o motor idx gira (idx 4 = os quatro) com o duty dado, sem mixer.
   void testa(uint8_t idx, float duty);
   void setEnabled(bool en);          // desarmado -> saida sempre 0
 

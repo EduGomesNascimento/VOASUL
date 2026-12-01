@@ -257,7 +257,8 @@ dessoldadora, pinça, alicate de corte, lupa, multímetro, fio rígido (jumper).
 **Material à mão:** balança, um peso de ~300 g (ex.: pacote de arroz), fita, óculos.
 
 **Como fazer:** o método completo está em `docs/ORCAMENTO.md`. Resumo: drone preso de cabeça
-para baixo em cima do peso, na balança. Hélices empurram o ar para cima, então a balança mostra **mais**
+para baixo em cima do peso, na balança. No controle: **MOTORES → FORÇA TOTAL**, marque a confirmação e
+segure **OS 4 JUNTOS** (acima de 30%, cada aperto dura no máximo 3 s; solte e aperte de novo). Hélices empurram o ar para cima, então a balança mostra **mais**
 peso. A diferença é o empuxo. Suba o acelerador aos poucos até 100 % por 2 s.
 
 **Para passar de fase:**

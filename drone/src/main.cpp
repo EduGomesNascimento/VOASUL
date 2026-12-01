@@ -63,6 +63,7 @@ static bool  altHoldPrev = false;
 static uint32_t landStartMs = 0;
 static uint32_t tiltBadMs = 0;
 static float    lastThrottle = 0;      // throttle comum mandado ao mixer no ultimo passo
+static float    cargaTeste = 0;        // carga do teste de motor (desconta a queda da bateria)
 static bool     noAr = false;          // ja saiu do chao neste voo? (ver runControl)
 static float    throttleMedio = 0;     // throttle "de pairar" medido: media de ~1 s, ja sem a inclinacao
 static uint32_t groundSinceMs = 0;     // pouso: desde quando parece estar no chao
@@ -412,7 +413,7 @@ static void flightStep() {
   altEst.update(range.groundDistance, range.groundValid,
                 baroOk ? baro.altitude : 0.0f, ahrs.earthAccZ, dt);
 
-  batt.update((state == ST_ARMED || state == ST_LANDING) ? lastThrottle : 0.0f);
+  batt.update((state == ST_ARMED || state == ST_LANDING) ? lastThrottle : cargaTeste);
 
   // --- comando do piloto ---
   ControlInput cmd;
@@ -429,18 +430,34 @@ static void flightStep() {
     case ST_DISARMED: {
       // Teste de motor na bancada (pagina > MOTORES): so desarmado, um motor por vez, ate
       // MOTOR_TEST_MAX, e so enquanto chegam pacotes "M" (soltou o botao ou caiu o link: para).
-      const bool testando = cmd.testMotor >= 0 && cmd.testMotor < 4 && !cmd.arm && !batt.critical &&
-                            cmd.testMs != 0 && (millis() - cmd.testMs) < MOTOR_TEST_TIMEOUT_MS;
+      // A queda da bateria com o motor girando nao bloqueia o teste (batt.update ja desconta a carga
+      // do teste); so uma bateria vazia de verdade bloqueia. Antes, o "critico" parava e soltava o
+      // motor sem parar enquanto a tensao oscilava em volta de 3,35 V.
+      const bool pedido = cmd.testMotor >= 0 && cmd.testMotor <= 4 && !cmd.arm &&
+                          cmd.testMs != 0 && (millis() - cmd.testMs) < MOTOR_TEST_TIMEOUT_MS;
+      const bool bateriaOk = batt.compensada > MOTOR_TEST_VBAT_MIN;
+      // Potencia alta (teste de empuxo): no maximo MOTOR_TEST_ALTO_MS seguidos; depois so soltando.
+      static uint32_t altoDesde = 0;
+      static bool altoEsgotado = false;
+      if (!pedido || cmd.testDuty <= MOTOR_TEST_ALTO) { altoDesde = 0; altoEsgotado = false; }
+      else if (altoDesde == 0) altoDesde = millis();
+      else if (millis() - altoDesde > MOTOR_TEST_ALTO_MS) altoEsgotado = true;
+      const bool testando = pedido && bateriaOk && !altoEsgotado;
       static bool testava = false;
       if (testava && !testando) stateMsg = "pronto - desarmado";
       testava = testando;
       testeAtivo = testando;
       if (testando) {
-        static const char *const NOMES[4] = {"teste: motor FR", "teste: motor RR", "teste: motor RL", "teste: motor FL"};
+        static const char *const NOMES[5] = {"teste: motor FR", "teste: motor RR", "teste: motor RL",
+                                             "teste: motor FL", "teste: os 4 motores"};
         motors.testa((uint8_t)cmd.testMotor, cmd.testDuty);
+        cargaTeste = cmd.testMotor == 4 ? cmd.testDuty : cmd.testDuty * 0.25f;
         stateMsg = NOMES[cmd.testMotor];
       } else {
         motors.setEnabled(false);
+        cargaTeste = 0.0f;
+        if (pedido && altoEsgotado) stateMsg = "teste: 3 s em potencia alta - solte e aperte de novo";
+        else if (pedido && !bateriaOk) stateMsg = "teste bloqueado: bateria abaixo de 3,0 V";
       }
       resetControllers();
       if (cmd.arm && link) {

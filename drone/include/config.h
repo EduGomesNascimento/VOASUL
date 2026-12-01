@@ -35,8 +35,13 @@
 // ---------------------------------------------------------------- MOTORES
 #define MOTOR_IDLE         0.08f  // throttle minimo com o drone armado
 #define MOTOR_MAX          0.95f  // teto, deixa margem para o PID corrigir
-#define MOTOR_TEST_MAX     0.30f  // teto do teste de motor na bancada (sem helice)
-#define MOTOR_TEST_TIMEOUT_MS 250 // sem pacote de teste por isso: o motor para
+// Teste de motor pela pagina (MOTORES). Ate MOTOR_TEST_ALTO e o teste sem helice; acima disso e o
+// teste de empuxo (drone PRESO na balanca), limitado a MOTOR_TEST_ALTO_MS seguidos por aperto.
+#define MOTOR_TEST_MAX       MOTOR_MAX
+#define MOTOR_TEST_ALTO      0.30f
+#define MOTOR_TEST_ALTO_MS   3000
+#define MOTOR_TEST_TIMEOUT_MS 400   // sem pacote de teste por isso: para (igual ao failsafe)
+#define MOTOR_TEST_VBAT_MIN  3.0f   // abaixo disso (ja descontada a queda da carga) nao testa
 
 // --- partida suave ---
 // Motor parado e rotor travado: a unica coisa que limita a corrente e a

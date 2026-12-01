@@ -868,7 +868,7 @@ std::vector<Cenario> cenarios() {
     }});
 
   // Teste de motor da pagina (MOTORES): so desarmado, um motor, ate 30%, para ao soltar.
-  C.push_back({"teste_motor", 13, nullptr, [] {
+  C.push_back({"teste_motor", 20, nullptr, [] {
       W.testePermitido = true;
       W.piloto = [](double t, std::string &l) {
         if (t < 4.0) return false;
@@ -877,6 +877,8 @@ std::vector<Cenario> cenarios() {
         else if (t >= 9.5 && t < 10.5) l = cmdLinha(0, 0, 0, 0, 1);       // arma (manual, throttle 0)
         else if (t >= 10.5 && t < 11.0) l = "M,1,0.20";                   // teste com o drone ARMADO
         else if (t >= 11.0 && t < 12.0) l = cmdLinha(0, 0, 0, 0, 1);
+        else if (t >= 13.0 && t < 17.5) l = "M,4,0.50";                   // os 4 a 50% por 4,5 s
+        else if (t >= 18.0 && t < 18.6) l = "M,4,0.50";                   // soltou e apertou de novo
         else l = cmdLinha(0, 0, 0, 0, 0);
         return true;
       };
@@ -890,8 +892,16 @@ std::vector<Cenario> cenarios() {
       };
       static bool f1 = false, f2 = false, f3 = false, f4 = false;
       if (t > 5.3 && t < 6.9 && !um(0, 0.10) && !f1) { f1 = true; falha("FR nao girou sozinho a 10%"); }
-      if (t > 7.3 && t < 7.9 && !um(-1, 0) && !f2) { f2 = true; falha("motor nao parou 0,3 s depois de soltar o botao"); }
-      if (t > 8.3 && t < 8.9 && !um(2, MOTOR_TEST_MAX) && !f3) { f3 = true; falha("o teto de 30% nao segurou o pedido de 90%"); }
+      if (t > 7.45 && t < 7.9 && !um(-1, 0) && !f2) { f2 = true; falha("motor nao parou 0,4 s depois de soltar o botao"); }
+      if (t > 8.3 && t < 8.9 && !um(2, 0.90) && !f3) { f3 = true; falha("RL nao foi a 90% (forca total)"); }
+      auto todos = [](double duty) {
+        for (int i = 0; i < 4; i++) if (std::fabs(W.dutyMotor(i) - duty) > 0.012) return false;
+        return true;
+      };
+      static bool f5 = false, f6 = false, f7 = false;
+      if (t > 13.3 && t < 15.9 && !todos(0.50) && !f5) { f5 = true; falha("os 4 motores nao giraram juntos a 50%"); }
+      if (t > 16.2 && t < 17.4 && !todos(0.0) && !f6) { f6 = true; falha("potencia alta passou de 3 s seguidos"); }
+      if (t > 18.25 && t < 18.55 && !todos(0.50) && !f7) { f7 = true; falha("nao voltou a girar depois de soltar e apertar"); }
       if (t > 10.55 && t < 10.85 && W.fw != FW_ARMADO && !f4) { f4 = true; falha("pacote de teste desarmou o drone armado"); }
     }, [] {
       exige(tTransicao("subindo") > 9.4, "nao armou depois do teste");
@@ -909,8 +919,8 @@ void invariantes() {
       if (W.testePermitido && W.fw == FW_DESARMADO && d <= MOTOR_TEST_MAX + 0.002) {
         int ligados = 0;
         for (int j = 0; j < 4; j++) ligados += W.dutyMotor(j) > 0;
-        if (ligados == 1) continue;
-        falha("teste de motor ligou mais de um motor"); return;
+        if (ligados == 1 || ligados == 4) continue;   // um motor, ou os quatro (teste de empuxo)
+        falha("teste de motor ligou 2 ou 3 motores"); return;
       }
       falha(std::string("motor ligado com o firmware em ") + nomeFw(W.fw)); return;
     }

@@ -71,7 +71,7 @@ void Motors::testa(uint8_t idx, float duty) {
   _spoolOn = false;
   duty = constrain(duty, 0.0f, MOTOR_TEST_MAX);
   for (uint8_t i = 0; i < 4; i++) {
-    out[i] = (i == idx) ? duty : 0.0f;
+    out[i] = (i == idx || idx == 4) ? duty : 0.0f;
     write(i, out[i]);
   }
 }

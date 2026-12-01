@@ -26,7 +26,7 @@ struct ControlInput {
   bool  land = false;            // pedido de pouso (botao POUSAR da pagina)
   uint32_t lastPacketMs = 0;
   // Teste de motor (bancada, SEM helice): "M,motor,potencia" enquanto o botao esta apertado.
-  int8_t   testMotor = -1;       // 0 FR, 1 RR, 2 RL, 3 FL; -1 = nenhum
+  int8_t   testMotor = -1;       // 0 FR, 1 RR, 2 RL, 3 FL, 4 = os quatro; -1 = nenhum
   float    testDuty  = 0;        // 0..MOTOR_TEST_MAX
   uint32_t testMs    = 0;        // millis() do ultimo pacote de teste
 };

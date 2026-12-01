@@ -12,7 +12,7 @@
 // Em caso de sucesso preenche cmd e marca cmd.lastPacketMs = nowMs.
 bool parseCommand(const char *line, ControlInput &cmd, uint32_t nowMs);
 
-// "M,<motor 0-3>,<potencia 0..1>": teste de um motor na bancada. Zera o armar e o throttle
+// "M,<motor 0-3 ou 4 = todos>,<potencia 0..1>": teste de motor na bancada. Zera o armar e o throttle
 // (teste so com o drone desarmado) e corta a potencia em MOTOR_TEST_MAX.
 bool parseMotorTest(const char *line, ControlInput &cmd, uint32_t nowMs);
 
