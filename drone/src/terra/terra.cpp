@@ -95,7 +95,7 @@ static void serveHttp() {
   char head[192];
   const int hn = snprintf(head, sizeof(head),
     "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %u\r\n"
-    "Cache-Control: max-age=86400\r\nConnection: close\r\n\r\n", (unsigned)n);
+    "Cache-Control: no-cache\r\nConnection: close\r\n\r\n", (unsigned)n);
   c.write((const uint8_t *)head, hn);
   size_t enviado = 0;
   while (enviado < n && c.connected()) {

@@ -11,7 +11,7 @@ static const char WEBUI_HTML[] = R"HTML(<!DOCTYPE html>
 <html lang="pt-BR"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Drone ESP32</title>
+<title>VoaSul VS-1 - controle</title>
 <style>
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#0d1117;color:#c9d1d9;font:14px/1.4 system-ui,sans-serif;
@@ -23,6 +23,7 @@ button{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6
        padding:7px 12px;font-size:13px;font-weight:600}
 button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
 #arm{margin-left:auto}
+#site{display:none;background:#0a2050;border-color:#29abe2;color:#fff}
 #arm.on{background:#da3633;border-color:#da3633;color:#fff}
 #tele{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:4px;
       padding:6px 12px;font-size:12px;background:#161b22;border-top:1px solid #30363d}
@@ -40,6 +41,7 @@ button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
   <button id="alt" class="on">ALT HOLD</button>
   <button id="desvio">DESVIO</button>
   <button id="pousar">POUSAR</button>
+  <button id="site">SITE</button>
   <button id="arm">ARMAR</button>
 </header>
 
@@ -140,6 +142,40 @@ document.getElementById('arm').onclick=function(){
 };
 function msg(t){ document.getElementById('msg').textContent=t; }
 
+// ---- diario de voo para o site (voasul.com.br/perfil/NOME/controle-drone) ----
+// O site abre esta pagina com ?volta=<endereco do painel>&drone=<id>. Cada voo (armou ->
+// desarmou) fica guardado aqui; o botao SITE leva os voos de volta para o diario do drone.
+// O site ignora voo repetido (pelo id), entao nada se perde se a volta falhar sem internet.
+const Q=new URLSearchParams(location.search);
+let volta=Q.get('volta')||'', droneId=Q.get('drone')||'';
+try{ if(volta) localStorage.setItem('vs_volta',volta); else volta=localStorage.getItem('vs_volta')||'';
+     if(droneId) localStorage.setItem('vs_drone',droneId); else droneId=localStorage.getItem('vs_drone')||''; }catch(_){}
+if(!/^https:\/\/(www\.)?voasul\.com\.br\//.test(volta)) volta='';
+function voos(){ try{ return JSON.parse(localStorage.getItem('vs_voos')||'[]'); }catch(_){ return []; } }
+function guardaVoos(v){ try{ localStorage.setItem('vs_voos',JSON.stringify(v.slice(-30))); }catch(_){} }
+function botaoSite(){
+  const b=document.getElementById('site'); if(!volta){ b.style.display='none'; return; }
+  const n=voos().length; b.style.display='inline-block'; b.textContent=n?('SITE ('+n+' voo'+(n>1?'s':'')+')'):'SITE';
+}
+let voo=null;
+function registraVoo(t){
+  if(t.armed && !voo) voo={i:Date.now(),d:new Date().toISOString(),vb0:t.vb,vbMin:t.vb,alt:0};
+  if(voo && t.armed){ voo.vbMin=Math.min(voo.vbMin,t.vb); voo.alt=Math.max(voo.alt,t.alt); }
+  if(voo && !t.armed){
+    voo.s=Math.round((Date.now()-voo.i)/1000);
+    if(voo.s>=3){ const v=voos(); v.push({i:voo.i,d:voo.d,s:voo.s,vb0:+voo.vb0.toFixed(2),vb1:+t.vb.toFixed(2),
+                  vbMin:+voo.vbMin.toFixed(2),alt:+voo.alt.toFixed(2),st:t.st||''}); guardaVoos(v); }
+    voo=null; botaoSite();
+  }
+}
+document.getElementById('site').onclick=()=>{
+  if(S.arm){ msg('Pouse e desarme antes de voltar ao site.'); return; }
+  msg('Troque o Wi-Fi do celular para a internet. Se a pagina nao abrir, recarregue depois de trocar.');
+  const sep=volta.includes('?')?'&':'?';
+  location.href=volta+sep+'drone='+encodeURIComponent(droneId)+'&voos='+encodeURIComponent(JSON.stringify(voos()));
+};
+botaoSite();
+
 // ---- ligacao ----
 function connect(){
   ws=new WebSocket('ws://'+location.hostname+':81/');
@@ -191,6 +227,7 @@ function show(t){
     $('ti').className=t.ir?'warn':'';}
   }
   if(t.st) msg(t.st);
+  registraVoo(t);
   if(!t.armed && S.arm){   // o drone desarmou sozinho (pousou, failsafe, bateria)
     S.arm=0; S.land=0; $('pousar').classList.remove('on');
     const b=$('arm'); b.classList.remove('on'); b.textContent='ARMAR';

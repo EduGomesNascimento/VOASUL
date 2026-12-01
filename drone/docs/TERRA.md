@@ -43,6 +43,13 @@ Se o upload não começar no C3: segure o BOOT, aperte e solte o RESET e solte o
 
 **LED da terra:** aceso = drone respondendo; piscando = sem sinal do drone.
 
+## Pelo site (painel do piloto)
+
+`voasul.com.br/perfil/SEU-NOME/controle-drone` guarda o registro do drone e o diário de voo (no próprio
+celular) e tem o botão **Pilotar**, que mostra o passo a passo e abre esta página com `?volta=...&drone=...`.
+Depois do voo, o botão **SITE** (no topo do controle) leva os voos de volta para o diário: troque o Wi-Fi
+para a internet antes de tocar nele. A página só aceita voltar para `https://voasul.com.br/`.
+
 ## Segurança
 
 - Se o celular desconectar da terra, ou a terra perder o drone, o drone recebe nada por 0,4 s e

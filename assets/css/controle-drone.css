@@ -1,0 +1,51 @@
+/* VOA-SUL — perfil e controle do drone (complemento de style.css) */
+.cd-estreito { max-width: 760px; }
+.cd-eyebrow { color: var(--sky-600); }
+.cd-trilha { font-size: .88rem; color: var(--muted); margin-bottom: 1.4rem; }
+.cd-trilha span { color: var(--ink); }
+.cd-topo { display: flex; gap: 1rem; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.6rem; }
+.cd-topo h1 { margin-bottom: .2em; }
+.cd-sub { margin-top: 2rem; }
+.cd-lista { display: grid; gap: .6rem; }
+.cd-perfil { display: flex; justify-content: space-between; padding: .9rem 1.1rem; border: 1px solid var(--line);
+  border-radius: var(--radius); background: #fff; color: var(--navy); }
+.cd-perfil:hover { border-color: var(--sky); text-decoration: none; }
+.cd-perfil span { color: var(--muted); font-size: .9rem; }
+.cd-drone { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: clamp(1.1rem, 3vw, 1.8rem);
+  margin-bottom: 1.4rem; box-shadow: var(--shadow-sm); }
+.cd-drone > header { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+.cd-drone h3 { margin-bottom: .1em; font-size: 1.35rem; }
+.cd-drone > header span { color: var(--muted); font-size: .9rem; }
+.cd-drone--vazio { text-align: center; }
+.cd-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .7rem; margin: 1.2rem 0; }
+.cd-numeros div { background: var(--bg-soft); border-radius: var(--radius); padding: .7rem .9rem; }
+.cd-numeros b { display: block; font-family: var(--font-display); font-weight: 500; color: var(--navy); font-size: 1.15rem; }
+.cd-numeros span { font-size: .8rem; color: var(--muted); }
+.cd-drone details { border-top: 1px solid var(--line); padding-top: .8rem; }
+.cd-drone summary { cursor: pointer; font-weight: 500; color: var(--navy); }
+.cd-tabela { overflow-x: auto; margin-top: .6rem; }
+.cd-tabela table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.cd-tabela th, .cd-tabela td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cd-tabela th { color: var(--muted); font-weight: 500; }
+.cd-x { border: 0; background: none; color: #c0392b; font-size: 1.2rem; cursor: pointer; line-height: 1; }
+.cd-vazio { color: var(--muted); font-size: .92rem; margin: .6rem 0 0; }
+.cd-acoes { margin-top: .9rem; font-size: .92rem; }
+.cd-rodape { margin-top: 1rem; }
+.cd-rodape .notice strong { display: block; margin-bottom: .3rem; }
+.cd-botoes { display: flex; gap: .7rem; flex-wrap: wrap; }
+.cd-perigo { color: #c0392b; }
+.cd-passos { counter-reset: p; list-style: none; padding: 0; margin: 0 0 1.6rem; }
+.cd-passos li { counter-increment: p; position: relative; padding: 0 0 1.1rem 3rem; }
+.cd-passos li::before { content: counter(p); position: absolute; left: 0; top: -.1rem; width: 2rem; height: 2rem;
+  border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-family: var(--font-display); }
+.cd-passos strong { display: block; color: var(--navy); }
+.cd-check { list-style: none; padding: 0; margin: 0 0 1.2rem; }
+.cd-check li { padding: .35rem 0; border-bottom: 1px solid var(--line); }
+.cd-check input { width: 1.15rem; height: 1.15rem; vertical-align: -2px; margin-right: .4rem; }
+.cd-abrir { font-size: 1.1rem; padding-block: 1rem; }
+.cd-abrir.is-off { background: #b9c3d3; pointer-events: auto; box-shadow: none; }
+.cd-toast { position: fixed; left: 50%; bottom: 1.2rem; transform: translate(-50%, 150%); background: var(--navy); color: #fff;
+  padding: .8rem 1.2rem; border-radius: var(--radius); box-shadow: var(--shadow-md); z-index: 99; transition: transform .35s var(--saida);
+  max-width: calc(100% - 2rem); }
+.cd-toast.is-on { transform: translate(-50%, 0); }
+.cd-toast--ruim { background: #c0392b; }
