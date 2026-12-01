@@ -230,7 +230,8 @@ dessoldadora, pinça, alicate de corte, lupa, multímetro, fio rígido (jumper).
 
 ## Fase 7: montagem mecânica e pesagem
 
-**Para começar:** fase 6 ok. Frame `cad/frame_redondo.stl` e pés impressos.
+**Para começar:** fase 6 ok. Frame `cad/frame_redondo.stl` e pés impressos, **ou o frame de palito de picolé**
+(passo a passo e gabarito 1:1 em `docs/FRAME_PALITO.pdf`, gerado por `cad/frame_palito.py`).
 
 **Material à mão:** balança, fita dupla face de espuma, velcro, abraçadeiras finas, cola quente (pouca), hélices.
 
