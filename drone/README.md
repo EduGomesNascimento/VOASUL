@@ -93,6 +93,10 @@ Cada fase valida uma coisa só, então quando algo falhar você sabe o que mudou
 
 ## Compilar e gravar
 
+**Sem compilar (Windows):** dois cliques em [`gravar/GRAVAR.bat`](gravar/GRAVAR.bat): menu para o drone
+(ESP32) ou a terra (ESP32-C3), acha a porta sozinho e usa as imagens prontas de `gravar/binarios/`.
+O esptool vem no zip do firmware; sem ele, o .bat usa o do Python ou baixa o oficial da Espressif.
+
 ```bash
 pip install platformio
 cd drone

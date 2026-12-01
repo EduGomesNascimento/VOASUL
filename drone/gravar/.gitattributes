@@ -1,0 +1,3 @@
+# O .bat vai para o Windows exatamente como esta (CRLF), inclusive no "Download raw" do GitHub.
+*.bat -text
+*.bin binary
