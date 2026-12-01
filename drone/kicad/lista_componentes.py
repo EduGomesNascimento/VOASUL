@@ -112,6 +112,9 @@ def main():
     doc.insert_pdf(serig, from_page=1, to_page=1)        # lado de cima, normal, 1:1, com labels
     mont = pymupdf.open(os.path.join(OUT, 'folha_montagem.pdf'))
     doc.insert_pdf(mont, from_page=1, to_page=1)         # lado de baixo (SMD), com labels
+    subprocess.run(['python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ligacao_sensores.py')],
+                   check=True)
+    doc.insert_pdf(pymupdf.open(os.path.join(OUT, 'ligacao_sensores.pdf')))   # sonares e IR nos J2/J3
     saida = os.path.join(OUT, 'componentes.pdf')
     doc.save(saida, deflate=True)
     os.remove(lista)
