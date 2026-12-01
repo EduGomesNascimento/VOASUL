@@ -1,4 +1,12 @@
-# Controladora de voo — Raspberry Pi Pico W
+# Controladora de voo — drone VoaSul VS-1
+
+> **Manual (dez/2026):** [`docs/manual/MANUAL_VS1_ESQUEMARIO.pdf`](docs/manual/MANUAL_VS1_ESQUEMARIO.pdf),
+> esquemário e manual de serviço "estilo antigo" (esquema rev. B, guia da placa, formas de onda,
+> peças e substitutos, montagem, ajustes, operação, defeitos). Gerado por `docs/manual/manual_antigo.py`.
+>
+> **Simulador (dez/2026):** `cd drone/test && make sim` roda o firmware de verdade contra um drone
+> simulado (física, sensores no nível do registrador, rádio) em 21 cenários com parâmetros sorteados.
+> `./sim_bin <cenario> <semente> -v` mostra o Serial; `SIM_TRACO=10 ./sim_bin althold 1` rastreia o voo.
 
 > **Novo (nov/2026):** placa de face única no KiCad para o **ESP32 DevKit 38 pinos** em
 > [`kicad/`](kicad/README.md) (esquema, placa, PDF de transferência, versão profissional com
@@ -96,14 +104,17 @@ pio device monitor
 
 1. Ligue a bateria. O LED pisca rápido durante a calibração — **não encoste no
    drone**, é aí que os offsets do giroscópio são medidos.
-2. Conecte o celular na rede WiFi **`DRONE-PICO`**, senha `voar1234`.
+2. Plugue a estação terra no celular e conecte na rede **`VOASUL-TERRA`**, senha `voar1234`
+   (sem a terra: rede reserva **`VOASUL-DRONE`**). Ver [`docs/TERRA.md`](docs/TERRA.md).
 3. Abra **`http://192.168.4.1`**.
 4. Joystick esquerdo: throttle (vertical, fica onde você soltar) e guinada.
    Joystick direito: rolagem e arfagem (volta ao centro sozinho).
 5. **ARMAR** só funciona com throttle no mínimo e o drone nivelado.
 
 `ALT HOLD` mantém a altura: manche esquerdo no meio segura, acima sobe, abaixo
-desce. `DESVIO` liga os sensores de proximidade.
+desce. `DESVIO` liga os sensores de proximidade: freia pela velocidade de aproximação e
+para a ~0,5 m da parede; com ele ligado o nariz não abaixa mais que 10° (senão o sonar
+da frente passa a medir o chão).
 
 ## Testes
 

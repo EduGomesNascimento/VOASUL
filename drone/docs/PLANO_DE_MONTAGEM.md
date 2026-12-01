@@ -18,7 +18,7 @@ Lista de compras com marcação (já tenho / comprei / falta / repensar):
 | Risco | Regra |
 |---|---|
 | LiPo pegar fogo | Carregar só **com você olhando**, longe de coisa inflamável, de preferência dentro de pote de vidro ou de cerâmica. Bateria estufada vai para o descarte, não para o drone. |
-| LiPo morrer | Nunca abaixo de **3,3 V** em repouso. O firmware pousa em 3,4 V: respeite. |
+| LiPo morrer | Nunca abaixo de **3,3 V** em repouso. O firmware pousa sozinho com 3,35 V (já descontando a queda sob carga): respeite. |
 | Hélice cortar | **Sem hélice** em toda a bancada até a fase 8. Hélice só no teste de empuxo e no voo. |
 | Curto na placa | O primeiro liga de toda placa nova passa por um **fusível de 3 A** em série. |
 | Percloreto | Luva, óculos e janela aberta. Mancha roupa e pia para sempre. Não jogue no ralo: neutralize com bicarbonato e leve a um ponto de descarte. |
@@ -52,17 +52,19 @@ Lista de compras com marcação (já tenho / comprei / falta / repensar):
 **Material à mão:** PC com VS Code + PlatformIO, o repositório, o cabo.
 
 **Como fazer:**
-1. Abra a pasta `drone/` no PlatformIO e grave o ambiente do ESP32.
+1. Abra a pasta `drone/` no PlatformIO e grave o drone (`pio run -e esp32dev -t upload`) e a
+   estação terra (`pio run -e terra -t upload`, no ESP32-C3).
 2. Abra o monitor serial (115200).
-3. No celular, conecte na rede **DRONE-PICO** (senha `voar1234`) e abra `192.168.4.1`.
+3. No celular, conecte na rede **VOASUL-TERRA** (senha `voar1234`) e abra `192.168.4.1`
+   (sem a terra, a rede reserva do próprio drone é **VOASUL-DRONE**).
 
 **Para passar de fase:**
 - [ ] o monitor serial mostra o boot sem reiniciar sozinho em loop;
 - [ ] a rede Wi-Fi aparece e a página abre;
 - [ ] a página mostra telemetria mudando (mesmo sem sensor, o tempo de ciclo aparece).
 
-> ⚠ Esta versão do firmware **nunca foi compilada para o ESP32 aqui** (só passou nos testes no PC).
-> Se der erro de compilação, mande a mensagem inteira.
+> O firmware compila para o ESP32 e para a terra e passou por **630 voos simulados sem falha**
+> (`cd drone/test && make sim`, ver "Simulador" no README). Se der erro de compilação, mande a mensagem inteira.
 
 ---
 
@@ -87,7 +89,8 @@ Lista de compras com marcação (já tenho / comprei / falta / repensar):
 **Para passar de fase:**
 - [ ] a varredura I²C acha **0x76** (BMP280) no barramento 1 (21/22) e **0x69** (BMI160) no barramento 2 (16/18);
 - [ ] parado na mesa, roll e pitch ficam em ±1° e não "andam" mais que 1° por minuto;
-- [ ] inclinar para a frente aumenta o pitch e para a direita aumenta o roll (anote o sinal: se estiver ao contrário, me avise);
+- [ ] levantar o **nariz** aumenta o pitch e abaixar o lado **direito** aumenta o roll (anote o sinal: se estiver ao contrário, me avise);
+- [ ] ligue sempre o drone **nivelado** e parado: é na calibração do boot que ele grava o nível. Ligado inclinado, o Serial avisa e o nível não é gravado;
 - [ ] a altitude do BMP280 oscila menos de ±0,3 m parada.
 
 ---

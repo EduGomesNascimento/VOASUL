@@ -32,13 +32,13 @@ def escala(s):
 
 # canal, GPIO, sentido de giro visto de cima -- igual a src/motors.cpp
 CANAIS = [
-    ('FR', 25, 'anti-horário'),
-    ('RR', 26, 'horário'),
-    ('RL', 27, 'anti-horário'),
-    ('FL', 4,  'horário'),
+    ('FR', 17, 'anti-horário'),
+    ('RR', 4,  'horário'),
+    ('RL', 23, 'anti-horário'),
+    ('FL', 19, 'horário'),
 ]
 
-REV = 'rev. A · 2026-10-06'
+REV = 'rev. B · 2026-12-01'
 
 
 # ---------------------------------------------------------------- utilitarios
@@ -172,15 +172,16 @@ def bloco_motores(x0, y0, colunas=4):
 # ---------------------------------------------------------------- controle
 
 ESP_L = [('5V (VIN)', '+5V'), ('3V3', '3V3'), ('GND', None),
-         ('IO36 (VP)', 'VBAT_ADC'), ('IO39 (VN)', 'IR_E'), ('IO34', 'ECHO_B'),
-         ('IO35', 'ECHO_F'), ('IO32', 'IR_D'), ('IO33', 'TRIG_F')]
-ESP_R = [('IO25', 'M_FR'), ('IO26', 'M_RR'), ('IO27', 'M_RL'), ('IO4', 'M_FL'),
-         ('IO13', 'TRIG_B'), ('IO21', 'SDA'), ('IO22', 'SCL'), ('IO2', '·LED'),
-         ('GND', None)]
+         ('IO36 (VP)', 'IR_E'), ('IO39 (VN)', 'IR_D'), ('IO35', 'VBAT_ADC'),
+         ('IO32', 'FLOW_MISO'), ('IO33', 'FLOW_SCK'), ('IO25', 'FLOW_MOSI'), ('IO26', 'FLOW_CS'),
+         ('IO27', 'ECHO_B'), ('IO14', 'TRIG_B'), ('IO12', 'ECHO_F'), ('IO13', 'TRIG_F')]
+ESP_R = [('IO17', 'M_FR'), ('IO4', 'M_RR'), ('IO23', 'M_RL'), ('IO19', 'M_FL'),
+         ('IO21', 'SDA'), ('IO22', 'SCL'), ('IO16', 'SDA2'), ('IO18', 'SCL2'),
+         ('IO2', '·LED'), ('GND', None)]
 
 
 def bloco_controle(x0, y0):
-    titulo(x0 - 1, y0 + 2.2, 'CONTROLE E RÁDIO')
+    titulo(x0 - 1, y0 + 5.4, 'CONTROLE E RÁDIO')
 
     # Ic desenha os pinos de cada lado de baixo para cima; invertemos para a
     # lista acima ler de cima para baixo.
@@ -240,19 +241,20 @@ def i2c(nome, pinos, at, nota):
 def bloco_sensores(x0, y0, ir=True):
     titulo(x0 - 3, y0 + 2.2, 'SENSORES')
 
-    # --- IMU e barometro: mesmo barramento I2C (400 kHz) ---
+    # --- IMU e barometro: um barramento I2C para cada (400 kHz). Na placa de face unica
+    # o BMI160 tem barramento proprio (Wire1, IO16/IO18): assim as trilhas nao se cruzam.
     # GY-BMI160: 12 pinos. Esta e a fileira de 7; a outra (SDX, SCX, INT1,
     # INT2, OCS) e a interface auxiliar e as interrupcoes -- nao usadas.
     i2c('U3  BMI160 (GY-BMI160)', [('VIN', 'NC'), ('3V3', '3V3'), ('GND', 'GND'),
-                                   ('SCL', 'SCL'), ('SDA', 'SDA'), ('CS', '3V3'),
+                                   ('SCL', 'SCL2'), ('SDA', 'SDA2'), ('CS', '3V3'),
                                    ('SAO', '3V3')],
         at=(x0, y0 - 5.6),
-        nota='I2C 0x69\nCS no 3V3 = modo I2C\nseta Y → nariz, Z → cima\n'
+        nota='I2C 0x69 (Wire1)\nCS no 3V3 = modo I2C\nseta Y → nariz, Z → cima\n'
              'outra fileira (SDX, SCX,\nINT1, INT2, OCS):\nsem ligação')
     i2c('U4  BMP280', [('VCC', '3V3'), ('GND', 'GND'), ('SCL', 'SCL'),
                        ('SDA', 'SDA'), ('CSB', '3V3'), ('SDO', 'GND')],
         at=(x0, y0 - 14.2),
-        nota='I2C 0x76\nmódulo de 3,3 V\nespuma por cima\n(vento da hélice)')
+        nota='I2C 0x76 (Wire)\nmódulo de 3,3 V\nespuma por cima\n(vento da hélice)')
 
     # --- ultrassonicos: 5 V, ECHO por divisor 1 k / 2 k (5 V -> 3,3 V) ---
     for k, (lado, trig, echo, ra, rb) in enumerate([
@@ -276,6 +278,7 @@ def bloco_sensores(x0, y0, ir=True):
 
     if ir:
         bloco_ir(x0 + 21.5, y0 - 4.0)
+        bloco_fluxo(x0 + 21.5, y0 - 22.0)
 
 
 def bloco_ir(bx0, by0, titulo_=None):
@@ -292,6 +295,21 @@ def bloco_ir(bx0, by0, titulo_=None):
     texto(bx0 - 3, by0 - 9.6, 'FC-51 no 3V3, NÃO no 5V:\na saída sai no nível do VCC.', fs=FS - 1)
 
 
+def bloco_fluxo(bx, by):
+    """J4: PMW3901 (fluxo optico, OPCIONAL) pela SPI. Sem o modulo o drone voa igual."""
+    pinos = [('3V3', '3V3'), ('MISO', 'FLOW_MISO'), ('GND', 'GND'), ('SCK', 'FLOW_SCK'),
+             ('CS', 'FLOW_CS'), ('MOSI', 'FLOW_MOSI')]
+    u = caixa('J4  PMW3901 (opcional)', [(n, 'L') for n, _ in reversed(pinos)],
+              at=(bx, by), pinspacing=0.9)
+    for i, (_, net) in enumerate(reversed(pinos)):
+        p = getattr(u, f'p{i}')
+        if net == 'GND':
+            terra(p, 'left', 0.6)
+        else:
+            tag(p, net, 'left', comp=0.6)
+    texto(bx + 3.0, by + 1.0, 'fluxo óptico pela SPI\nlente para BAIXO\nligue com o drone\nDESLIGADO', fs=FS - 1)
+
+
 # ---------------------------------------------------------------- montagem
 
 def visao_geral():
@@ -300,9 +318,9 @@ def visao_geral():
     bloco_motores(25, 0)
     bloco_controle(0, -10.5)
     bloco_sensores(23, -10.5)
-    texto(0, -29.0, 'Drone — esquema elétrico · ESP32 DevKit 38 pinos · ' + REV +
+    texto(0, -34.0, 'Drone — esquema elétrico · ESP32 DevKit 38 pinos · ' + REV +
           '   ·   pinos conforme include/board_esp32.h', fs=FS)
-    texto(0, -30.1, 'Ligações por etiqueta de rede: pontos com o mesmo nome '
+    texto(0, -35.1, 'Ligações por etiqueta de rede: pontos com o mesmo nome '
           'estão ligados.   Terra em estrela: o GND dos MOSFETs volta ao negativo '
           'da bateria por fio próprio, separado do GND do ESP32 e dos sensores.',
           fs=FS - 1)
@@ -334,7 +352,8 @@ FOLHAS = [
      lambda: (bloco_alimentacao(0, 0), bloco_motores(25, 0, colunas=2))),
     ('Controle, rádio e sensores',
      lambda: (bloco_controle(0, 0), bloco_sensores(23, 0, ir=False),
-              bloco_ir(15.0, -15.2, 'SENSORES IR (desvio lateral)'))),
+              bloco_ir(15.0, -15.2, 'SENSORES IR (desvio lateral)'),
+              bloco_fluxo(35.5, -25.0))),
 ]
 
 # ref, peca, valor, o que procurar no Proteus (Pick Devices), observacao
@@ -356,30 +375,32 @@ BOM = [
     ('U4', 'Barômetro', 'BMP280', 'CONN-SIL6', ''),
     ('U5, U6', 'Ultrassom', 'HC-SR04', 'CONN-SIL4', 'VCC TRIG ECHO GND'),
     ('U7, U8', 'Sensor IR', 'FC-51', 'CONN-SIL3', 'VCC GND OUT'),
+    ('J4', 'Fluxo óptico (opc.)', 'PMW3901', 'CONN-DIL6', '3V3 MISO GND SCK CS MOSI'),
 ]
 
 # rede, pinos ligados
 NETLIST = [
     ('VBAT', 'J1 +, C1 +, R9, U2 IN+, M1–M4 (+), D1–D4 catodo, C3–C6'),
     ('GND', 'J1 −, C1 −, C2 −, R10, R5–R8, R13, R14, U2 IN− e OUT−,\n'
-            'Q1–Q4 fonte, U1 GND, U3–U8 GND, U4 SDO'),
+            'Q1–Q4 fonte, U1 GND, U3–U8 GND, U4 SDO, J4 GND'),
     ('+5V', 'U2 OUT+, U1 5V, C2 +, U5 VCC, U6 VCC'),
-    ('3V3', 'U1 3V3, U3 3V3/CS/SAO, U4 VCC/CSB, U7 VCC, U8 VCC'),
-    ('VBAT_ADC', 'R9–R10 (meio), U1 IO36'),
-    ('M_FR', 'U1 IO25 → R1'),
-    ('M_RR', 'U1 IO26 → R2'),
-    ('M_RL', 'U1 IO27 → R3'),
-    ('M_FL', 'U1 IO4 → R4'),
+    ('3V3', 'U1 3V3, U3 3V3/CS/SAO, U4 VCC/CSB, U7 VCC, U8 VCC, J4 3V3'),
+    ('VBAT_ADC', 'R9–R10 (meio), U1 IO35'),
+    ('M_FR', 'U1 IO17 → R1'),
+    ('M_RR', 'U1 IO4 → R2'),
+    ('M_RL', 'U1 IO23 → R3'),
+    ('M_FL', 'U1 IO19 → R4'),
     ('porta n', 'Rn, R(n+4), Qn porta          (n = 1 a 4)'),
     ('dreno n', 'Mn (−), Dn anodo, C(n+2), Qn dreno'),
-    ('SDA', 'U1 IO21, U3 SDA, U4 SDA'),
-    ('SCL', 'U1 IO22, U3 SCL, U4 SCL'),
-    ('TRIG_B', 'U1 IO13 → U5 TRIG'),
-    ('TRIG_F', 'U1 IO33 → U6 TRIG'),
-    ('ECHO_B', 'U1 IO34, R11, R13      (U5 ECHO → R11)'),
-    ('ECHO_F', 'U1 IO35, R12, R14      (U6 ECHO → R12)'),
-    ('IR_E', 'U1 IO39 → U7 OUT'),
-    ('IR_D', 'U1 IO32 → U8 OUT'),
+    ('SDA / SCL', 'U1 IO21 / IO22, U4 SDA / SCL   (BMP280, Wire)'),
+    ('SDA2 / SCL2', 'U1 IO16 / IO18, U3 SDA / SCL   (BMI160, Wire1)'),
+    ('TRIG_B', 'U1 IO14 → U5 TRIG'),
+    ('TRIG_F', 'U1 IO13 → U6 TRIG'),
+    ('ECHO_B', 'U1 IO27, R11, R13      (U5 ECHO → R11)'),
+    ('ECHO_F', 'U1 IO12, R12, R14      (U6 ECHO → R12)'),
+    ('IR_E', 'U1 IO36 (VP) → U7 OUT'),
+    ('IR_D', 'U1 IO39 (VN) → U8 OUT'),
+    ('FLOW_*', 'U1 IO32 MISO, IO33 SCK, IO25 MOSI, IO26 CS → J4'),
 ]
 
 NOTAS_PROTEUS = [
@@ -387,8 +408,8 @@ NOTAS_PROTEUS = [
     'não tem esses módulos — e conector é o que de fato vai na placa: no ARES vira barra de pinos de 2,54 mm.',
     '2.  ESP32: copie ESP32_38PDVC.LIB/.IDX e ESP32_38PPKG.LIB/.IDX para a pasta LIBRARY do Proteus, '
     'reabra o Proteus e busque "ESP32 DEVKIT V4" (fica em Microprocessor ICs → AVR Family). Nela os '
-    'pinos têm outro nome: IO25 → G25, IO4 → G04, IO2 → G02, IO36 → SP, IO39 → SN, 5V → V5; '
-    'os demais seguem o número (IO13 → G13, IO21 → G21...).',
+    'pinos têm outro nome: IO4 → G04, IO2 → G02, IO36 → SP, IO39 → SN, 5V → V5; '
+    'os demais seguem o número (IO13 → G13, IO17 → G17, IO21 → G21...).',
     '3.  Ligue os blocos por ETIQUETA DE FIO (Wire Label) com o nome da rede: mesmo nome = mesma ligação, '
     'igual a este esquema.',
     '4.  VBAT, +5V e 3V3: terminal POWER com o nome da rede. GND: terminal GROUND.',
