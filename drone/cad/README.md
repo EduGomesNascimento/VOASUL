@@ -171,6 +171,11 @@ não entrou, diminua.
 
 ## Hélice
 
+> **Pronto para imprimir:** `helice_ccw.stl`, `helice_cw.stl` (com anel no cubo) e `helices_jogo4.stl`
+> (2 de cada numa impressão). Como imprimir, balancear e montar: `HELICES_COMO_IMPRIMIR.txt`;
+> figura: `helices_preview.png`. O gerador funde cubo e pás num sólido só (precisa de
+> `pip install trimesh manifold3d`; sem eles sai em 3 peças sobrepostas, que a maioria dos fatiadores une).
+
 ```bash
 python3 helice.py                # helice_ccw.stl e helice_cw.stl — 1,0 g cada
 python3 helice.py --d 65 --p 26  # outro diâmetro e passo

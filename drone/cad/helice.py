@@ -121,7 +121,23 @@ def build(p, ccw=True):
     if not ccw:
         # espelha em Y e reinverte a ordem, senao as normais viram para dentro
         t = [[(v[0], -v[1], v[2]) for v in tri][::-1] for tri in t]
+        # MARCA da CW: um anel em cima do cubo (simetrico: nao desbalanceia). Sem anel = CCW.
+        t += tube(0, 0, 3.0, 3.7, p['hub_h'] / 2 - 0.01, p['hub_h'] / 2 + 0.5)
     return t
+
+
+def une(tris):
+    """Funde cubo e pas num solido so (alguns fatiadores imprimem pecas sobrepostas
+    separadas). Precisa de trimesh + manifold3d; sem eles, devolve como esta."""
+    try:
+        import trimesh
+        m = trimesh.Trimesh(vertices=[v for tri in tris for v in tri],
+                            faces=[[3 * i, 3 * i + 1, 3 * i + 2] for i in range(len(tris))], process=True)
+        partes = m.split(only_watertight=False)
+        u = trimesh.boolean.union(partes, engine='manifold') if len(partes) > 1 else m
+        return [[tuple(map(float, u.vertices[i])) for i in f] for f in u.faces], True
+    except Exception:
+        return tris, False
 
 # ---------------------------------------------------------------- saida
 
@@ -139,11 +155,17 @@ def main():
     if args.pas:  p['blades'] = args.pas
     if args.furo: p['bore'] = args.furo
 
+    jogo = []
     for nome, ccw in (('helice_ccw.stl', True), ('helice_cw.stl', False)):
-        tris = build(p, ccw)
+        tris, unido = une(build(p, ccw))
         write_stl(tris, nome)
         g = abs(volume(tris)) / 1000.0 * 1.24
-        print(f"  {nome:<18} {len(tris):5d} triangulos   {g:.2f} g")
+        print(f"  {nome:<18} {len(tris):5d} triangulos   {g:.2f} g{'   (solido unico)' if unido else ''}")
+        for k in range(2):                       # jogo: 2 de cada, uma embaixo da outra
+            dy = (0 if ccw else 2 * 16) + k * 16
+            jogo += [[(v[0], v[1] + dy, v[2]) for v in tri] for tri in tris]
+    write_stl(jogo, 'helices_jogo4.stl')
+    print("  helices_jogo4.stl  2 CCW + 2 CW numa impressao so")
 
     R = p['diam'] / 2
     print(f"\n  diametro {p['diam']:.0f} mm, passo {p['pitch']:.0f} mm, "

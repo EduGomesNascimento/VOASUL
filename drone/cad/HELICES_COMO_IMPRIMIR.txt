@@ -1,0 +1,32 @@
+HELICES DO VS-1 (75 mm, passo 30 mm, 2 pas, furo 1 mm, ~1 g cada)
+==================================================================
+
+ARQUIVOS
+  helice_ccw.stl     anti-horaria  -> motores FR (frente-direita) e RL (tras-esquerda)   SEM anel no cubo
+  helice_cw.stl      horaria       -> motores FL (frente-esquerda) e RR (tras-direita)   COM anel em cima do cubo
+  helices_jogo4.stl  2 CCW + 2 CW numa impressao so (imprima 2 jogos: uma quebra)
+  helices_preview.png  como cada uma fica e para que lado gira
+
+IMPRESSAO
+  Melhor: impressora de RESINA (pa fina sai lisa e forte).
+  FDM (filamento): PETG ou PLA, bico 0,4, camada 0,08 a 0,12 mm, 100% de preenchimento,
+  na posicao do arquivo (cubo em pe), suporte em ARVORE so embaixo das pas, ventilador ligado.
+  Sai com ~1 g; a de fabrica tem ~0,3 g. Ela empurra MENOS e pesa MAIS.
+
+DEPOIS DE IMPRIMIR
+  1. Furo: passe uma broca de 1,0 mm girando com os dedos. Tem de entrar APERTADA no eixo.
+     Folgou: imprima outra. Nao use cola perto do motor (a cola escorre e trava o rolamento).
+  2. Lixe as rebarbas do suporte (lixa 400), sem afinar a pa.
+  3. BALANCEIE: enfie uma broca ou alfinete no furo e deixe a helice deitada. O lado que
+     desce e o mais pesado: lixe a face de BAIXO da ponta desse lado ate ela parar na
+     horizontal. Helice torta a 30.000 rpm vira vibracao, e o giroscopio le isso como movimento.
+  4. Marque com caneta: CW tem o anel. CCW nao tem.
+
+MONTAGEM
+  - Face com a "barriga" (curva) para CIMA. De lado, a borda que vai NA FRENTE do giro fica mais alta.
+  - Empurre no eixo apoiando o motor por baixo (nao force o motor no frame).
+
+ANTES DE VOAR (fase 8 do plano: teste de empuxo na balanca)
+  Com as impressas, o empuxo cai. Meca: empuxo/peso tem de dar 1,4 ou mais. Abaixo disso, NAO VOE
+  com elas: use so para a bancada ate as de fabrica chegarem.
+  Sempre OCULOS: pa impressa pode soltar camada e sair voando.
