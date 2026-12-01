@@ -132,6 +132,9 @@ button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
 <script>
 const S={roll:0,pitch:0,yaw:0,thr:0.5,arm:0,alt:1,av:0,land:0,armT:0};
 let ws,alive=0;
+// sinc: ja chegou telemetria do DRONE depois de (re)conectar? Antes disso a pagina nao manda
+// nada: ela nao sabe se o drone esta armado, e "desarmar" por engano no ar derruba o drone.
+let sinc=false;
 
 // ---- joysticks ----
 function pad(cv,vert,onMove){
@@ -143,7 +146,9 @@ function pad(cv,vert,onMove){
     ctx.setTransform(d,0,0,d,0,0);
     cx=cv.clientWidth/2; cy=cv.clientHeight/2;
     r=Math.min(cx,cy)*0.72; px=cx; py=cy;
-    if(vert && !S.alt) py=cy+r;   // manual: throttle comeca no minimo; ALT HOLD: no centro
+    // o manche de throttle desenha onde o throttle ESTA: girar o celular no meio do voo
+    // nao pode mexer nele (antes voltava para o minimo no modo manual)
+    if(vert && !S.alt) py=cy-(S.thr*2-1)*r;
     draw();
   }
   function draw(){
@@ -199,12 +204,25 @@ document.getElementById('pousar').onclick=function(){
   if(!S.arm) return;
   S.land=1; this.classList.add('on'); msg('Pousando sozinho...');
 };
+let confirmaT=0;
+function botaoArm(){
+  const b=document.getElementById('arm');
+  b.classList.toggle('on',!!S.arm); b.textContent=S.arm?'DESARMAR':'ARMAR';
+}
 document.getElementById('arm').onclick=function(){
   if(!S.arm && !S.alt && S.thr>0.05){ msg('Baixe o throttle antes de armar.'); return; }
+  // Desarmar CORTA os motores: no ar o drone cai. Pede um segundo toque em 2 s (para descer
+  // e POUSAR). Um toque sem querer no meio do voo nao derruba mais o drone.
+  if(S.arm && Date.now()-confirmaT>2000){
+    confirmaT=Date.now(); this.textContent='CONFIRMA?';
+    msg('Toque de novo para DESARMAR: os motores param na hora. Para descer, use POUSAR.');
+    setTimeout(()=>{ if(S.arm && Date.now()-confirmaT>=2000) botaoArm(); },2050);
+    return;
+  }
+  confirmaT=0;
   S.arm=S.arm?0:1; S.armT=Date.now(); S.land=0;
   document.getElementById('pousar').classList.remove('on');
-  this.classList.toggle('on',!!S.arm);
-  this.textContent=S.arm?'DESARMAR':'ARMAR';
+  botaoArm();
 };
 function msg(t){ document.getElementById('msg').textContent=t; }
 
@@ -248,9 +266,11 @@ function connect(){
   ws.onopen =()=>{ document.getElementById('st').textContent='conectado';
                    document.getElementById('link').classList.add('on'); };
   // pela terra, o ponto verde so acende quando o DRONE responde (ver show)
+  // Caiu: NAO desarma. O drone, sem comando por 0,4 s, ja pousa sozinho devagar; ao voltar,
+  // a pagina espera a telemetria para saber em que estado ele esta.
   ws.onclose=()=>{ document.getElementById('st').textContent='reconectando';
                    document.getElementById('link').classList.remove('on');
-                   S.arm=0; setTimeout(connect,700); };
+                   sinc=false; setTimeout(connect,700); };
   ws.onmessage=e=>{ try{ show(JSON.parse(e.data)); }catch(_){} };
 }
 connect();
@@ -310,7 +330,7 @@ MTX.querySelectorAll('button').forEach(b=>{
 
 // 50 Hz de comando: menos que isso e o failsafe de 400 ms comeca a disparar
 setInterval(()=>{
-  if(!ws||ws.readyState!==1) return;
+  if(!ws||ws.readyState!==1||!sinc) return;
   if(S.mt>=0 && !S.arm){
     ws.send('M,'+S.mt+','+(MTP.value/100).toFixed(2));
     return;
@@ -351,9 +371,17 @@ function show(t){
   }
   if(t.st) msg(t.st);
   registraVoo(t);
-  if(!t.armed && S.arm){   // o drone desarmou sozinho (pousou, failsafe, bateria)
-    S.arm=0; S.land=0; $('pousar').classList.remove('on');
-    const b=$('arm'); b.classList.remove('on'); b.textContent='ARMAR';
+  if(!sinc){
+    // Primeira telemetria depois de conectar: adota o estado do drone. Se ele esta armado
+    // (pousando sozinho depois da queda do sinal, ou a pagina foi recarregada no ar), segue
+    // armado e o pouso continua; mandar "desarmado" aqui cortaria os motores no ar.
+    sinc=true;
+    if(t.armed && !S.arm){ S.arm=1; S.armT=Date.now()-5000; botaoArm(); msg('Drone armado: controle retomado. Ele continua o pouso.'); }
+  }
+  // O drone desarmou sozinho (pousou, bateria, capotou). Espera 0,7 s depois de ARMAR:
+  // a telemetria que ja estava a caminho ainda diz "desarmado".
+  if(!t.armed && S.arm && Date.now()-S.armT>700){
+    S.arm=0; S.land=0; $('pousar').classList.remove('on'); botaoArm();
   }
 }
 </script></body></html>)HTML";

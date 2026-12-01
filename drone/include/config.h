@@ -66,6 +66,7 @@
 #define VBAT_ADC_SCALE     1.0f      // ajuste fino: tensao_real / tensao_lida
 #define VBAT_WARN_V        3.55f
 #define VBAT_CRITICAL_V    3.35f
+#define VBAT_ARM_MIN_V     3.50f     // abaixo disso (em repouso) nao arma: a LiPo esta quase vazia
 #define VBAT_SAG_COMP_V    0.45f     // queda estimada da celula com throttle 100% (ver battery.cpp)
 
 // ---------------------------------------------------------------- ULTRASSOM

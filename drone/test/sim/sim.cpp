@@ -867,6 +867,28 @@ std::vector<Cenario> cenarios() {
       exige(armou >= 6, "nao armou todas as vezes (" + std::to_string(armou) + ")");
     }});
 
+  // Sinal cai 1 s em voo e volta com a pagina ainda "armada" e o throttle no zero: o drone
+  // tem de seguir pousando devagar e, pousado, NAO pode se rearmar sozinho.
+  C.push_back({"sinal_volta", 32, nullptr, [] {
+      W.piloto = [](double t, std::string &l) {
+        if (t < 4.0) return false;
+        if (t >= 14.0 && t < 15.0) return false;                      // 1 s sem nada
+        if (t >= 15.0) { l = cmdLinha(0, 0, 0, 0, 1); return true; }  // volta: armado, manual, throttle 0
+        Pagina p; p.alt = false; p.arm = t >= 4.5; p.armT = 4.5;
+        p.thr = std::max(0.0, std::min(1.0, pairarStick() + 0.35 * (1.0 - W.pos.z) - 0.25 * W.vel.z));
+        l = p.linha(t);
+        return true;
+      };
+    }, nullptr, [] {
+      const double tl = tTransicao("sinal perdido");
+      exige(tl > 14 && tl < 14.6, "nao entrou no pouso ao perder o sinal (" + num(tl) + ")");
+      exige(tTransicao("pousado", 14) > 0, "nao pousou depois que o sinal voltou");
+      exige(tTransicao("desarmado pelo piloto", 14) < 0, "desarmou no ar quando o sinal voltou");
+      exige(W.maxImpacto < 0.8, "pouso duro (" + num(W.maxImpacto) + " m/s)");
+      int armou = 0; for (auto &tr : W.transicoes) if (tr.second.find("subindo") != std::string::npos) armou++;
+      exige(armou == 1, "rearmou sozinho depois de pousar (" + std::to_string(armou) + " vezes armado)");
+    }});
+
   // Teste de motor da pagina (MOTORES): so desarmado, um motor, ate 30%, para ao soltar.
   C.push_back({"teste_motor", 20, nullptr, [] {
       W.testePermitido = true;

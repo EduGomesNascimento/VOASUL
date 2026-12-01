@@ -369,7 +369,23 @@ static void flightStep() {
   hzCount++;
   if (millis() - hzMs >= 1000) { loopHz = hzCount; hzCount = 0; hzMs = millis(); }
 
-  if (state == ST_FATAL) { motors.setEnabled(false); return; }
+  if (state == ST_FATAL) {
+    // Motores parados para sempre, mas a pagina continua recebendo o motivo (antes a
+    // telemetria parava junto e o piloto so via o LED piscando).
+    motors.setEnabled(false);
+    static uint8_t div = 0;
+    if (++div >= 20) {
+      div = 0;
+      platLock(shareMux);
+      sharedTele.armed = false;
+      for (uint8_t i = 0; i < 4; i++) sharedTele.m[i] = 0;
+      sharedTele.vbat = batt.voltage;
+      sharedTele.loopHz = loopHz;
+      teleReady = true;
+      platUnlock(shareMux);
+    }
+    return;
+  }
 
   // --- sensores ---
   // Uma leitura perdida acontece (ruido no I2C); perder o IMU em voo nao tem recuperacao.
@@ -424,6 +440,15 @@ static void flightStep() {
   const bool link = (cmd.lastPacketMs != 0) &&
                     (millis() - cmd.lastPacketMs) < FAILSAFE_TIMEOUT_MS;
 
+  // Armar so num aperto NOVO de ARMAR (o "armar" passou de 0 para 1). Depois de um
+  // desarme automatico (pousou sozinho, bateria, capotou) a pagina ainda pode estar
+  // mandando "armado": sem esta trava o drone se rearmava sozinho no chao. Um pedido
+  // recusado (throttle alto, inclinado) continua valendo enquanto o botao ficar ARMADO.
+  static bool armAnterior = false, armPendente = false;
+  if (cmd.arm && !armAnterior) armPendente = true;
+  if (!cmd.arm) armPendente = false;
+  armAnterior = cmd.arm;
+
   // --- maquina de estados ---
   bool testeAtivo = false;   // teste de motor da pagina (so em ST_DISARMED)
   switch (state) {
@@ -460,12 +485,12 @@ static void flightStep() {
         else if (pedido && !bateriaOk) stateMsg = "teste bloqueado: bateria abaixo de 3,0 V";
       }
       resetControllers();
-      if (cmd.arm && link) {
+      if (cmd.arm && armPendente && link) {
         if (cmd.throttle > 0.05f) {
           stateMsg = "baixe o throttle antes de armar";
         } else if (tiltDeg > 25.0f) {
           stateMsg = "coloque o drone nivelado para armar";
-        } else if (batt.critical) {
+        } else if (batt.critical || batt.compensada < VBAT_ARM_MIN_V) {
           stateMsg = "bateria muito fraca para armar";
         } else {
           altEst.reset();
@@ -473,6 +498,7 @@ static void flightStep() {
           // hoverThrottle NAO volta para 0,50 aqui: o valor aprendido no voo anterior
           // (mesma bateria, mesmo drone) e muito melhor que o chute, e e ele que faz a
           // decolagem em ALT HOLD responder logo. So o boot comeca do 0,50.
+          armPendente = false;
           motors.setEnabled(true);
           motors.armStart();
           noAr = false;
