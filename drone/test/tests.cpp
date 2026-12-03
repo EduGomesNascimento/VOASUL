@@ -122,14 +122,21 @@ int main() {
     check("t=0: os quatro motores em zero, nenhum degrau",
           m.out[0] == 0 && m.out[1] == 0 && m.out[2] == 0 && m.out[3] == 0);
 
-    // No meio da rampa os motores estao defasados: o FR (indice 0) entrou
-    // primeiro, o FL (indice 3) por ultimo. E isso que espalha o pico.
+    // Um motor de cada vez: no meio da rampa do 1o (FR), os outros ainda parados; no meio
+    // da rampa do 3o (RL), os dois primeiros ja no idle e o 4o parado. So um rotor travado
+    // arrancando por vez: e isso que espalha o pico.
     stubMillis = MOTOR_SPOOL_MS / 2;
     m.mix(0.0f, 0, 0, 0, DT);
-    check("meio da rampa: escalonado, cada motor entrou num instante",
-          m.out[0] > m.out[1] && m.out[1] > m.out[2] && m.out[2] > m.out[3]);
+    check("meio da rampa do FR: so ele subindo",
+          m.out[0] > 0 && m.out[0] < MOTOR_IDLE && m.out[1] == 0 && m.out[2] == 0 && m.out[3] == 0);
     check("meio da rampa: ninguem passou do idle",
           m.out[0] <= MOTOR_IDLE + 1e-6f);
+    stubMillis = 2 * MOTOR_SPOOL_STAGGER + MOTOR_SPOOL_MS / 2;
+    m.mix(0.0f, 0, 0, 0, DT);
+    int subindo = 0;
+    for (int i = 0; i < 4; i++) if (m.out[i] > 0 && m.out[i] < MOTOR_IDLE - 1e-4f) subindo++;
+    check("meio da rampa do RL: so um motor arrancando por vez",
+          subindo == 1 && m.out[2] > 0 && m.out[3] == 0);
 
     stubMillis = MOTOR_SPOOL_MS + 3 * MOTOR_SPOOL_STAGGER + 1;
     check("passado o tempo da rampa, ela terminou", !m.spooling());

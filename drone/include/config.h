@@ -72,6 +72,9 @@
 #define VBAT_CRITICAL_V    3.35f
 #define VBAT_ARM_MIN_V     3.50f     // abaixo disso (em repouso) nao arma: a LiPo esta quase vazia
 #define VBAT_SAG_COMP_V    0.45f     // queda estimada da celula com throttle 100% (ver battery.cpp)
+// Armado e ainda NO CHAO: a bateria afunda com a partida dos motores. Nesse tempo a bateria
+// critica nao derruba nada (no ar continua valendo: pousa sozinho).
+#define VBAT_TOLERA_CHAO_MS 10000
 
 // ---------------------------------------------------------------- ULTRASSOM
 // A placa tem os conectores do sonar (J2, 2x HC-SR04) e do IR (J3, 2x FC-51).
@@ -111,6 +114,10 @@
 // Todo aparelho de WiFi 2,4 GHz fala 11b; se mesmo assim o celular nao achar a
 // rede, ponha 0 aqui.
 #define WIFI_ONLY_11B      1
+// Potencia do radio do DRONE. No maximo (19,5 dBm) cada transmissao puxa um pico de corrente
+// que, somado aos motores, derrubava a bateria fraca e reiniciava o ESP32. 13 dBm: ~1/4 da
+// potencia irradiada e pico menor; o alcance perdido a rota de longo alcance (LR) compensa.
+#define DRONE_TX_POWER     WIFI_POWER_13dBm
 #define HTTP_PORT          80
 #define WS_PORT            81
 #define UDP_PORT           4210

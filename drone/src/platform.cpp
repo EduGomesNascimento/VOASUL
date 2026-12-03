@@ -159,11 +159,10 @@ void platStartAP(const char *ssid, const char *pass) {
   esp_wifi_set_protocol(WIFI_IF_AP, WIFI_PROTOCOL_11B);
 #endif
   WiFi.softAP(ssid, pass, WIFI_CHANNEL);
-  // Potencia maxima. Isto ficava em 11 dBm "para reduzir ruido na
-  // alimentacao", e eram 8,5 dB de enlace jogados fora -- no ar livre, 2,7x
-  // menos alcance. O ruido se resolve com capacitor perto do ESP32 (ver
-  // docs/HARDWARE.md), nao cortando a potencia do radio.
-  WiFi.setTxPower(WIFI_POWER_19_5dBm);
+  // Antes ficava no maximo (19,5 dBm). Com bateria fraca, o pico de corrente de cada
+  // transmissao somado ao dos motores reiniciava o ESP32: agora DRONE_TX_POWER (config.h),
+  // e a rota de longo alcance da terra cobre o alcance perdido.
+  WiFi.setTxPower(DRONE_TX_POWER);   // ver config.h: potencia menor = pico de corrente menor
   WiFi.setSleep(false);   // o sleep de WiFi adiciona dezenas de ms de latencia
 #else
   (void)ssid; (void)pass;

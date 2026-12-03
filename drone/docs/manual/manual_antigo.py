@@ -415,7 +415,7 @@ def apresentacao(c):
               'II, de SERVIÇO, é para o técnico: características, diagrama esquemático, guia da placa, '
               'formas de onda, peças e substitutos, montagem em fases, defeitos, todos os parâmetros do '
               'firmware e o protocolo de rádio. A PARTE III é a listagem completa do programa. Tudo '
-              'confere com o firmware de 01/12/2026, que passou por 690 ensaios de voo simulado sem '
+              'confere com o firmware de 01/12/2026, que passou por 720 ensaios de voo simulado sem '
               'nenhuma falha.', lar, 9.6)
     y -= 4
     y = texto(c, x, y, 'O seu manuseio é bastante simples:-', lar, 9.6)
@@ -860,6 +860,7 @@ def mensagens(c):
         ('teste: motor FR (RR, RL, FL, os 4 motores)', 'teste MOTORES rodando', 'soltar para parar'),
         ('teste: 3 s em potencia alta - solte ...', 'limite do FORÇA TOTAL', 'soltar e apertar de novo'),
         ('teste bloqueado: bateria abaixo de 3,0 V', 'bateria vazia', 'carregar'),
+        ('bateria fraca no chao - desarmado', 'armado no chão, bateria baixa por 10 s', 'carregar / trocar'),
         ('aviso "o drone reiniciou: ..."', 'reset sozinho (rr/rn)', 'queda de energia: ver Defeitos'),
     ]
     tabela(c, ML, y, [('Mensagem', 268), ('Significa', 250), ('O que fazer', W - ML - MR - 518)], linhas,
@@ -918,12 +919,13 @@ def ensaios(c):
         ('desarmar no ar / arma-desarma', 'comandos do piloto', 'motor para na hora; idle no chão', '60/60'),
         ('sinal volta', 'sinal some 1 s em voo e volta', 'segue pousando; não rearma sozinho', '30/30'),
         ('teste de motor', 'FR 10%, RL 90%, os 4 a 50%, armado', 'rampa, limite de 3 s, ignora armado', '30/30'),
+        ('bateria cai no chão', 'afunda logo depois de armar', 'segura 10 s armado, depois avisa', '30/30'),
     ]
     yb = tabela(c, ML, y, [('Ensaio', 150), ('Condição', 215), ('Critério', 230), ('Resultado', 80)], linhas, fs=7.5, entre=9.2, pad=2.6)
     texto(c, ML, yb - 18, 'Em toda rodada: motor nunca acima de 95%, nunca ligado desarmado; telemetria válida; '
-          'laço a 400 Hz. 23 cenários x 30 sorteios de peso, motores, sensores e bateria = 690 rodadas, '
+          'laço a 400 Hz. 24 cenários x 30 sorteios de peso, motores, sensores e bateria = 720 rodadas, '
           'nenhuma falha. Repetir: cd drone/test && make sim.', 680, 8.4)
-    carimbo(c, W - 120, 120, ['APROVADO', '690 / 690'], ang=-14, size=15)
+    carimbo(c, W - 120, 120, ['APROVADO', '720 / 720'], ang=-14, size=15)
 
 
 def anotacoes(c):
@@ -1104,7 +1106,7 @@ def tela(c):
         ('2', 'ALT HOLD (aceso) segura a altura; DESVIO freia diante de parede pelo sonar da frente.'),
         ('3', 'POUSAR: desce a ~0,4 m/s e desliga sozinho ao tocar o chão.'),
         ('4', 'MOTORES: teste dos motores, só com o drone desarmado. SITE: o painel do piloto.'),
-        ('5', 'ARMAR. Armado, vira DESARMAR, que pede um 2o toque em 2 s (evita toque sem querer).'),
+        ('5', 'ARMAR (os motores sobem um de cada vez, ~2 s). Armado, vira DESARMAR, que pede um 2o toque em 2 s (evita toque sem querer).'),
         ('6', 'Manche esquerdo: subir/descer (fica onde você soltar) e girar no eixo.'),
         ('7', 'Manche direito: inclinar para os lados e para frente/trás. Soltou, volta ao centro.'),
         ('8', 'Telemetria: atitude, altura, bateria, distância à frente, laço em Hz.'),
@@ -1121,7 +1123,7 @@ def operacao(c):
     y = titulo(c, ML, H - MT, 'PILOTANDO', 11)
     passos = [
         'Bateria acima de 4,1 V, hélices certas (CW/CCW, pág. de ajustes), drone nivelado, você a 3 m.',
-        'Throttle (manche esquerdo) TODO EMBAIXO. Toque ARMAR: os motores sobem suave em 0,6 s e ficam em idle.',
+        'Throttle (manche esquerdo) TODO EMBAIXO. Toque ARMAR: os motores sobem um de cada vez (~2 s) e ficam em idle.',
         'Não arma se: throttle acima de 5%, inclinado mais de 25 graus, bateria abaixo de 3,50 V em repouso '
         'ou sem sinal. A mensagem do topo diz qual foi.',
         'Arme sempre com um toque NOVO. Se o sinal cair e voltar, ou depois de um pouso automático, o drone '
@@ -1194,7 +1196,8 @@ def seguranca(c):
     yb = tabela(c, ML, y, [('Situação', 150), ('Reação', 300)], [
         ('Sinal perdido 0,4 s', 'pousa devagar (~0,4 m/s) e desarma no chão; o sinal voltando não cancela '
                                 'o pouso nem rearma'),
-        ('Bateria crítica', 'abaixo de 3,35 V (compensada) por 2 s: pousa sozinho'),
+        ('Bateria crítica', 'no ar: abaixo de 3,35 V (compensada) por 2 s, pousa sozinho. No chão, logo '
+                            'depois de armar: tolera 10 s, depois desarma e avisa'),
         ('Capotou', 'mais de 70 graus por 0,4 s: corta os motores'),
         ('IMU parou', 'o BMI160 parou de responder: corta os motores'),
         ('Reiniciou sozinho', 'a tela avisa o motivo (ex.: "queda de energia") e quantas vezes'),
@@ -1208,7 +1211,7 @@ def seguranca(c):
         ('4,10 V', 'mínimo para começar a voar'),
         ('3,55 V', 'aviso'),
         ('3,50 V', 'abaixo disso (em repouso) não arma'),
-        ('3,35 V', 'crítica: pousa sozinho'),
+        ('3,35 V', 'crítica: no ar pousa sozinho; no chão tolera 10 s'),
         ('3,0 V', 'teste de motor bloqueado; não descarregue abaixo'),
         ('3,8 V', 'para guardar por mais de uma semana'),
     ], fs=8.2)
@@ -1381,7 +1384,7 @@ def gravar_compilar(c):
         ('pio run -e esp32dev -t upload', 'compila e grava o DRONE'),
         ('pio run -e terra -t upload', 'compila e grava a ESTAÇÃO TERRA (ESP32-C3)'),
         ('pio device monitor -b 115200', 'mensagens do ESP'),
-        ('cd test && make sim', 'roda os 23 cenários x 30 sementes do simulador'),
+        ('cd test && make sim', 'roda os 24 cenários do simulador (./sim_bin 30 = 720 rodadas)'),
         ('cd test && make sim_ir', 'mesmo ensaio com os IR ligados (TEM_IR 1)'),
         ('cd test && make rotas', 'as duas rotas de rádio contra rádio simulado com perda'),
         ('esptool merge-bin ...', 'gera os .bin COMPLETOS (0x0) que o GRAVAR.bat usa'),

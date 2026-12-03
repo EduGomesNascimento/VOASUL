@@ -42,7 +42,7 @@ flowhw: flowhw.cpp ../src/opticalflow.cpp stubs/stubs.cpp stubs/SPI.h
 	  -DPIN_FLOW_MOSI=25 -DPIN_FLOW_MISO=32 -o flowhw_bin flowhw.cpp ../src/opticalflow.cpp stubs/stubs.cpp
 	./flowhw_bin
 
-tests: $(SRC)
+tests: $(SRC) ../include/config.h
 	$(CXX) $(CXXFLAGS) -o $@ $(SRC)
 
 syntax:
@@ -59,7 +59,7 @@ SIM_SRC := sim/sim.cpp ../src/main.cpp ../src/bmi160.cpp ../src/bmp280.cpp ../sr
 SIM_FLAGS := -std=gnu++17 -g -Wall -Wextra -Wno-unused-parameter -DSIM_PINOS_ESP32 -DFLOW_HW_TEST \
              -Isim -I../include
 
-sim_bin: $(SIM_SRC) sim/Arduino.h sim/Wire.h sim/SPI.h
+sim_bin: $(SIM_SRC) sim/Arduino.h sim/Wire.h sim/SPI.h ../include/config.h
 	$(CXX) $(SIM_FLAGS) -O2 -o $@ $(SIM_SRC)
 
 # Mesmo simulador com o IR ligado (TEM_IR 1, para quando chegarem os FC-51)

@@ -729,6 +729,26 @@ std::vector<Cenario> cenarios() {
     exige(W.maxImpacto < 0.8, "pouso duro (" + num(W.maxImpacto) + " m/s)");
   }});
 
+  // Bateria fraca afundando logo depois de armar, drone ainda no chao (throttle no zero):
+  // antes o "bateria critica" pousava = desarmava em 2 s. Agora segura VBAT_TOLERA_CHAO_MS
+  // armado e so entao desarma, com aviso.
+  C.push_back({"bateria_cai_no_chao", 20, nullptr, [] {
+      W.piloto = [](double t, std::string &l) {
+        if (t < 4.0) return false;
+        l = cmdLinha(0, 0, 0, 0, t >= 4.5 ? 1 : 0);
+        return true;
+      };
+    }, [](double t) {
+      if (t > 5.0) W.ocvForcado = 3.25;            // afundou com os motores girando
+    }, [] {
+      const double ta = tTransicao("subindo");
+      const double tf = tTransicao("bateria fraca no chao");
+      exige(ta > 4.4 && ta < 4.7, "nao armou");
+      exige(tTransicao("bateria critica") < 0, "pousou/desarmou pela bateria logo depois de armar");
+      exige(tTransicao("desarmado", 4.6) < 0 || tTransicao("desarmado", 4.6) >= tf, "desarmou antes da hora");
+      exige(tf > ta + 9.9 && tf < ta + 11.0, "nao desarmou com aviso depois da tolerancia (" + num(tf - ta) + " s)");
+    }});
+
   C.push_back({"pane_motor", 20, nullptr, [] { pilotoAltHold(6.5, 99); }, [](double t) {
     if (t > 12) W.motorFalho[1] = true;
     static double tCorte = -1;

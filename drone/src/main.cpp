@@ -65,6 +65,7 @@ static uint32_t tiltBadMs = 0;
 static float    lastThrottle = 0;      // throttle comum mandado ao mixer no ultimo passo
 static float    cargaTeste = 0;        // carga do teste de motor (desconta a queda da bateria)
 static bool     noAr = false;          // ja saiu do chao neste voo? (ver runControl)
+static uint32_t armouMs = 0;           // quando armou (tolerancia da bateria no chao)
 static float    throttleMedio = 0;     // throttle "de pairar" medido: media de ~1 s, ja sem a inclinacao
 static uint32_t groundSinceMs = 0;     // pouso: desde quando parece estar no chao
 static uint32_t sonarRenteMs = 0;      // pouso: ultima leitura do sonar rente ao chao (< 8 cm)
@@ -510,6 +511,7 @@ static void flightStep() {
           noAr = false;
           throttleMedio = hoverThrottle;   // ate medir, a media parte do valor aprendido
           tiltBadMs = 0;
+          armouMs = millis();
           setState(ST_ARMED, "subindo os motores...");
         }
       }
@@ -522,8 +524,14 @@ static void flightStep() {
         setState(ST_DISARMED, "desarmado pelo piloto");
       } else if (!link) {
         iniciaPouso(cmd, "sinal perdido - pousando sozinho");
-      } else if (batt.critical) {
+      } else if (batt.critical && noAr) {
         iniciaPouso(cmd, "bateria critica - pousando sozinho");
+      } else if (batt.critical && millis() - armouMs > VBAT_TOLERA_CHAO_MS) {
+        // Ainda no chao: a bateria afunda com a partida dos motores e o "pousar" so
+        // desarmaria. Nos primeiros VBAT_TOLERA_CHAO_MS o critico e ignorado (da tempo de
+        // decolar); depois disso, parado no chao com a bateria baixa, desarma e avisa.
+        motors.setEnabled(false);
+        setState(ST_DISARMED, "bateria fraca no chao - desarmado (carregue)");
       } else if (cmd.land) {
         iniciaPouso(cmd, "pousando (botao POUSAR)");
       } else if (tiltDeg > 70.0f) {
