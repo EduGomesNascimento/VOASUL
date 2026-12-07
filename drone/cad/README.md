@@ -177,7 +177,9 @@ não entrou, diminua.
 > `pip install trimesh manifold3d`; sem eles sai em 3 peças sobrepostas, que a maioria dos fatiadores une).
 
 ```bash
-python3 helice.py                # helice_ccw.stl e helice_cw.stl — 1,0 g cada
+python3 helice.py                # 80 mm (máx. do frame), furo 1,00 compensado p/ FDM — 1,0 g cada
+python3 helice.py --resina       # furo exato de 1,00 mm
+python3 helice.py --teste-furo   # teste_furo.stl para calibrar a impressora
 python3 helice.py --d 65 --p 26  # outro diâmetro e passo
 python3 placa.py --helices       # 2+2 junto com o resto das peças
 ```
@@ -200,14 +202,15 @@ Não é uma chapa plana torcida na ponta: o ângulo em cada raio sai do passo,
 
 | Raio | Torção |
 |---|---|
-| 3 mm (raiz) | 57,9° |
-| 10 mm | 25,5° |
-| 20 mm | 13,4° |
-| 37,5 mm (ponta) | 7,3° |
+| 3 mm (raiz) | 55,1° |
+| 10 mm | 23,3° |
+| 20 mm | 12,1° |
+| 40 mm (ponta) | 6,1° |
 
-Padrão: 75 mm de diâmetro, passo 30 mm (0,4 × diâmetro), 2 pás, furo de 1,0 mm,
-corda de 5 mm na raiz a 9 mm em 0,6 R, espessura de 1,1 mm na raiz a 0,5 mm na
-ponta.
+Padrão: 80 mm de diâmetro (o máximo do frame de palito: 3,5 mm de folga até o disco dos
+componentes), passo 27 mm, 2 pás, furo de 1,00 mm na peça — desenhado 1,15 mm (polígono
+circunscrito de 96 lados) porque o FDM fecha furo pequeno; `--resina` desenha 1,00 exato.
+Corda de 5 mm na raiz a 9 mm em 0,6 R, espessura de 1,1 mm na raiz a 0,5 mm na ponta.
 
 Imprime deitada, cubo no plano. **É a única peça deste diretório que pode pedir
 suporte**: os 58° da raiz ficam em balanço. Ligue suporte só nela, ou aceite a

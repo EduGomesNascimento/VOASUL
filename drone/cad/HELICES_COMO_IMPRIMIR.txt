@@ -1,10 +1,19 @@
-HELICES DO VS-1 (75 mm, passo 30 mm, 2 pas, furo 1 mm, ~1 g cada)
-==================================================================
+HELICES DO VS-1 (80 mm, passo 27 mm, 2 pas, furo 1,00 mm, ~1 g cada)
+=====================================================================
+
+80 mm e o MAXIMO do frame de palito: o motor fica a 92 mm do centro e o ESP32/MT3608
+(mais altos que a helice) ficam dentro do disco de 97 mm. Com 80 mm sobram 3,5 mm entre
+a ponta da pa e esse disco. Maior que isso a ponta bate nos componentes.
+Passo baixou de 30 para 27: a helice maior ja puxa mais corrente; com 30 seria ~30% a mais
+de carga no motor e na bateria (que ja esta caindo). Quer 30 mesmo: python3 helice.py --p 30
 
 ARQUIVOS
   helice_ccw.stl     anti-horaria  -> motores FR (frente-direita) e RL (tras-esquerda)   SEM anel no cubo
   helice_cw.stl      horaria       -> motores FL (frente-esquerda) e RR (tras-direita)   COM anel em cima do cubo
   helices_jogo4.stl  2 CCW + 2 CW numa impressao so (imprima 2 jogos: uma quebra)
+  teste_furo.stl     5 cubinhos com furo de 1,05 / 1,10 / 1,15 / 1,20 / 1,25 mm desenhados
+                     (o PINO fica do lado do menor; o do meio e o da helice)
+  por motor (no zip): M1_FR_antihoraria, M2_RR_horaria, M3_RL_antihoraria, M4_FL_horaria
   helices_preview.png  como cada uma fica e para que lado gira
 
 IMPRESSAO
@@ -13,9 +22,25 @@ IMPRESSAO
   na posicao do arquivo (cubo em pe), suporte em ARVORE so embaixo das pas, ventilador ligado.
   Sai com ~1 g; a de fabrica tem ~0,3 g. Ela empurra MENOS e pesa MAIS.
 
+O FURO (1,00 mm certinho)
+  No STL o furo e EXATO: o poligono e circunscrito (96 lados), entao o ponto mais estreito
+  mede o valor pedido, nem um centesimo a menos. Conferido cortando a malha: 1,150 mm.
+  Por que 1,15 e nao 1,00? Impressora de filamento FECHA furo pequeno 0,1 a 0,2 mm (a
+  camada espirra para dentro). Desenhado com 1,15, sai ~1,00 na peca.
+  - RESINA: gere com  python3 helice.py --resina   (desenha 1,00 exato, sem compensacao)
+  - Calibrar a SUA impressora (2 min, vale a pena): imprima teste_furo.stl com as MESMAS
+    configuracoes da helice e enfie o eixo (ou a broca de 1,0) em cada furo:
+      o que entra APERTADO, sem forcar, e o certo. Se for o do meio, ja esta bom.
+      Se for outro, gere de novo com a compensacao dele, por exemplo:
+        cubo 4 (1,20 desenhado)  ->  python3 helice.py --comp 0.20
+        cubo 2 (1,10 desenhado)  ->  python3 helice.py --comp 0.10
+  - No fatiador: NAO ligue "compensacao de furo/XY hole compensation" (ja esta no STL) e
+    imprima na posicao do arquivo (cubo em pe: furo vertical sai redondo).
+
 DEPOIS DE IMPRIMIR
-  1. Furo: passe uma broca de 1,0 mm girando com os dedos. Tem de entrar APERTADA no eixo.
-     Folgou: imprima outra. Nao use cola perto do motor (a cola escorre e trava o rolamento).
+  1. Furo: passe uma broca de 1,0 mm girando com os dedos so para tirar rebarba. Tem de entrar
+     APERTADA no eixo. Folgou: imprima outra com --comp menor. Nao use cola perto do motor
+     (a cola escorre e trava o rolamento).
   2. Lixe as rebarbas do suporte (lixa 400), sem afinar a pa.
   3. BALANCEIE: enfie uma broca ou alfinete no furo e deixe a helice deitada. O lado que
      desce e o mais pesado: lixe a face de BAIXO da ponta desse lado ate ela parar na

@@ -449,8 +449,8 @@ a olho nu.
 
 ### Se você quiser conferir a folga antes de as hélices chegarem
 
-`cad/helice.py` gera uma hélice torcida de verdade — 75 mm, furo de 1 mm,
-passo 30 mm, ~1 g — para imprimir e encaixar no frame:
+`cad/helice.py` gera uma hélice torcida de verdade — 80 mm (o máximo do frame
+de palito), furo de 1,00 mm, passo 27 mm, ~1 g — para imprimir e encaixar no frame:
 
 ```bash
 python3 cad/helice.py                # helice_ccw.stl e helice_cw.stl

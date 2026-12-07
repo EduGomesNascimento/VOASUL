@@ -7,7 +7,7 @@ Tutorial do frame de PALITO DE PICOLE (X) do drone VS-1: onde fica cada coisa.
 Pagina 5 e o gabarito em tamanho real (1:1) para montar o X em cima dele.
 
 Medidas que mandam no desenho:
-  - helice 75 mm (raio 37,5) e a regiao de componentes da placa = disco de cobre de 97 mm;
+  - helice 80 mm (raio 40) e a regiao de componentes da placa = disco de cobre de 97 mm;
   - helice a 5 mm do disco: centro do motor a >= 48,5 + 37,5 + 5 = 91 mm do centro -> 92 mm;
   - palito de picole comum: 114 x 10 x 2 mm.
 """
@@ -41,7 +41,7 @@ AZUL = HexColor('#1f4e9c')
 PAL_C, PAL_L, PAL_E = 114.0, 10.0, 2.0     # palito comum
 R_MOTOR = 92.0                              # centro do motor ao centro do drone
 R_PONTA = 87.0                              # fim da viga (o poste fica de 83 a 87)
-HELICE = 75.0
+HELICE = 80.0                               # helice.py: o maximo sem passar por cima do disco
 PLACA_LADO = 100.0
 DISCO = 97.0
 VIGA = 2 * R_PONTA                          # 174 mm de ponta a ponta
@@ -264,7 +264,7 @@ def pagina_onde_fica(c):
         ('Travessas (2)', 'palito de 112 mm por BAIXO dos braços, a 50 mm do centro (frente e trás)'),
         ('Sonar da FRENTE', 'colado na frente da travessa da frente, olhando para o nariz'),
         ('Sonar de BAIXO', 'colado embaixo da travessa de trás, olhando para o chão'),
-        ('Hélices 75 mm', 'nunca passam por cima do disco de cobre (Ø97); nos cantos da placa podem'),
+        ('Hélices 80 mm', 'nunca passam por cima do disco de cobre (Ø97); nos cantos da placa podem'),
     ]
     y = 252
     for n, (t, s_) in enumerate(legenda, 1):
@@ -588,7 +588,7 @@ def pagina_material(c):
                     'de espuma grossa (3 mm) para os calços da placa.'),
         ('Ferramentas', 'Estilete ou serrinha, lixa 120, régua de aço, esquadro (ou a quina de um livro), '
                         'prendedores de roupa para segurar enquanto seca, impressão do gabarito (página 6) a 100%.'),
-        ('Hélices', '75 mm, furo de 1 mm: 2 CW + 2 CCW. CW nos motores que giram horário, CCW nos anti-horário.'),
+        ('Hélices', '80 mm, furo de 1 mm: 2 CW + 2 CCW. CW nos motores que giram horário, CCW nos anti-horário.'),
     ]:
         y = paragrafo(c, 36, y, s, W - 72, 9, marca=m) - 4
     rodape(c, 4)
