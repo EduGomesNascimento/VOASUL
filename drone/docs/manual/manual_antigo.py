@@ -58,6 +58,7 @@ ML, MR, MT, MB = 62, 42, 46, 44          # margens (a esquerda leva os furos)
 rnd = random.Random(1985)
 INSERCOES = []                            # (pagina, pdf, pagina_pdf, retangulo, recorte)
 PAGINAS = []                              # titulos para o indice
+ROTULOS = []                              # encarte: numero impresso de cada pagina (70-A...)
 
 # =============================================================== idiomas
 # O texto do manual e escrito em portugues aqui mesmo; as outras linguas saem de
@@ -201,7 +202,11 @@ def nova_pagina(c, titulo_indice=None, furos=True):
     PAGINAS.append(T(titulo_indice) if titulo_indice else None)
     papel(c, furos)
     n = len(PAGINAS)
-    if n > 1:
+    if ROTULOS:
+        maquina(c, W / 2, 22, f'- {ROTULOS[n - 1]} -', 10, alinha='centro')
+        maquina(c, ML, 22, 'VOASUL · VS-1 · MANUAL DE USO E SERVIÇO', 6.8, 'Tipo')
+        maquina(c, W - MR, 22, 'ENCARTE: GRAMPEAR ENTRE AS PÁGS. 70 E 71', 6.8, 'Tipo', alinha='dir')
+    elif n > 1:
         maquina(c, W / 2, 22, f'- {n} -', 10, alinha='centro')
         maquina(c, ML, 22, 'VOASUL · VS-1 · MANUAL DE USO E SERVIÇO', 6.8, 'Tipo')
         maquina(c, W - MR, 22, '2ª EDIÇÃO · DEZ 2026', 6.8, 'Tipo', alinha='dir')
@@ -1666,6 +1671,758 @@ def parte3_sumario(doc, pagina_idx):
     pg.show_pdf_page(pg.rect, fitz.open('pdf', buf.read()), 0)
 
 
+# =============================================================== encarte: calculos
+# Folhas avulsas para grampear entre a 70 (fim da listagem) e a 71 (Anotacoes do tecnico)
+# de um manual ja impresso: numeradas 70-A a 70-J, o resto da numeracao nao muda.
+
+ENC_ROTULOS = ['70-A', '70-B', '70-C', '70-D', '70-E', '70-F', '70-G', '70-H', '70-I', '70-J']
+ENC_FS = 9.4
+
+
+def conta(c, x, y, linhas, larg, fs=9.0):
+    """Quadro de conta: linhas em tipo fixo, fundo claro, como o rascunho do engenheiro."""
+    entre = fs * 1.40
+    h = len(linhas) * entre + 8
+    c.setStrokeColor(TINTA)
+    c.setLineWidth(0.7)
+    c.setFillColor(Color(1, 1, 1, alpha=0.4))
+    c.rect(x, y - h, larg, h, stroke=1, fill=1)
+    yy = y - 4 - fs
+    for ln in linhas:
+        maquina(c, x + 6, yy, ln, fs, 'Tipo', sobe=0.1)
+        yy -= entre
+    return y - h - 15
+
+
+def rotulado(c, x, y, rot, s, larg, fs=ENC_FS):
+    """Paragrafo que comeca com um rotulo em negrito na mesma linha (O QUE E: ...)."""
+    rot = T(rot) + ' '
+    wr = pdfmetrics.stringWidth(rot, 'TipoN', fs)
+    maquina(c, x, y, rot, fs - 0.3, 'TipoN', trad=False)
+    palavras = T(s).split(' ')
+    prim = ''
+    while palavras and pdfmetrics.stringWidth((prim + ' ' + palavras[0]).strip(), 'Maquina', fs) <= larg - wr:
+        prim = (prim + ' ' + palavras.pop(0)).strip()
+    maquina(c, x + wr, y, prim, fs, trad=False)
+    y -= fs * 1.42
+    if palavras:
+        y = texto(c, x, y, ' '.join(palavras), larg, fs)
+    return y - 5
+
+
+def selo_peso(c, xd, y, nivel):
+    """Selinho vermelho no fim do titulo: PESO ALTO / MEDIO / BAIXO."""
+    s = T('PESO ' + nivel)
+    w = pdfmetrics.stringWidth(s, 'Grotesca', 7.4) + 10
+    c.saveState()
+    c.setStrokeColor(Color(CARIMBO.red, CARIMBO.green, CARIMBO.blue, alpha=0.8))
+    c.setFillColor(Color(CARIMBO.red, CARIMBO.green, CARIMBO.blue, alpha=0.8))
+    c.setLineWidth(1.1)
+    c.roundRect(xd - w, y - 3, w, 12, 3, stroke=1, fill=0)
+    c.setFont('Grotesca', 7.4)
+    c.drawCentredString(xd - w / 2, y, s)
+    c.restoreState()
+
+
+def secao(c, x, y, larg, num, nome, nivel, oque, porque, como, linhas=None, extra=None, peso=''):
+    """Uma conta completa: O QUE E, POR QUE CALCULAR, COMO CHEGAR (+ quadro/tabela), PESO NO DRONE."""
+    maquina(c, x, y, f'{num}. ' + T(nome), 10.6, trad=False)
+    sublinha(c, x, x + min(larg - 80, pdfmetrics.stringWidth(f'{num}. ' + T(nome), 'Maquina', 10.6)), y - 2.6)
+    selo_peso(c, x + larg, y, nivel)
+    y -= 22
+    y = rotulado(c, x, y, 'O QUE É:', oque, larg)
+    y = rotulado(c, x, y, 'POR QUE CALCULAR:', porque, larg)
+    y = rotulado(c, x, y, 'COMO CHEGAR:', como, larg) - 2
+    if linhas:
+        y = conta(c, x, y, linhas, larg)
+    if extra:
+        y = extra(y) - 14
+    y = rotulado(c, x, y, 'PESO NO DRONE:', peso, larg)
+    return y
+
+
+def _cols():
+    col = (W - ML - MR - 34) / 2
+    return col, ML, ML + col + 34
+
+
+def _tab(c, x, larg, cols, linhas, pad=2.5):
+    """Tabela pequena do encarte; a ultima coluna fica com o que sobrar da largura."""
+    soma = sum(w for _, w in cols[:-1])
+    cols = cols[:-1] + [(cols[-1][0], larg - soma)]
+    return lambda y: tabela(c, x, y, cols, linhas, fs=8.4, fcab=7.3, entre=10.2, pad=pad, cab_alt=16)
+
+
+# --------------------------------------------------------------- figuras do encarte
+
+def _fig(c, num, nome, top):
+    """Moldura da figura na faixa de baixo da pagina; devolve (x, y, w, h) da area util."""
+    x, w = ML, W - ML - MR
+    y0 = MB + 22
+    h = top - y0
+    c.setStrokeColor(TINTA)
+    c.setLineWidth(0.6)
+    c.rect(x, y0, w, h, stroke=1, fill=0)
+    maquina(c, x + 8, top - 13, f"{T('FIG.')} {num} - " + T(nome), 8.6, 'TipoN', trad=False)
+    return x + 14, y0 + 10, w - 28, h - 32
+
+
+def _linha(c, pts, lw=1.1, tracejada=False):
+    c.setStrokeColor(TINTA)
+    c.setLineWidth(lw)
+    if tracejada:
+        c.setDash(3, 2)
+    p = c.beginPath()
+    p.moveTo(*pts[0])
+    for q in pts[1:]:
+        p.lineTo(*q)
+    c.drawPath(p, stroke=1, fill=0)
+    c.setDash()
+
+
+def fig_corrente(c, top):
+    x, y, w, h = _fig(c, 1, 'CORRENTE x EMPUXO: I = 12 A x (fração do empuxo)^1,5', top)
+    gx, gy, gw, gh = x + 40, y + 16, w * 0.55, h - 22
+    _linha(c, [(gx, gy + gh), (gx, gy), (gx + gw, gy)], 0.9)
+    for i in range(0, 11, 2):
+        xx = gx + gw * i / 10
+        c.line(xx, gy, xx, gy - 3)
+        maquina(c, xx, gy - 12, f'{i * 10}%', 7, 'Tipo', alinha='centro', trad=False)
+    for a in (0, 3, 6, 9, 12):
+        yy = gy + gh * a / 12
+        c.line(gx, yy, gx - 3, yy)
+        maquina(c, gx - 6, yy - 2.5, f'{a} A', 7, 'Tipo', alinha='dir', trad=False)
+    _linha(c, [(gx + gw * k / 50, gy + gh * (k / 50) ** 1.5) for k in range(51)], 1.4)
+    for fr, rot in ((0.70, '126 g: 7,0 A'), (0.783, '141 g: 8,3 A')):
+        px, py = gx + gw * fr, gy + gh * fr ** 1.5
+        _linha(c, [(px, gy), (px, py), (gx, py)], 0.6, tracejada=True)
+        c.circle(px, py, 2.2, stroke=0, fill=1)
+        maquina(c, px - 6, py + 5, rot, 7.6, 'Tipo', alinha='dir')
+    maquina(c, gx + gw / 2, gy - 22, 'empuxo para pairar (% do máximo)', 7.4, 'Tipo', alinha='centro')
+    xt = gx + gw + 40
+    texto(c, xt, y + h - 10, 'A curva sobe mais depressa que uma reta: os últimos gramas são os mais caros. '
+          'Passar de 70% para 78% do empuxo (126 para 141 g) custa 1,3 A a mais, e a bateria dura 16% menos.',
+          x + w - xt, 8.6)
+
+
+def fig_caminho(c, top):
+    x, y, w, h = _fig(c, 2, 'O CAMINHO DA TENSÃO COM OS 4 MOTORES NO MÁXIMO (12 A)', top)
+    nomes = ['BATERIA', 'CONECTOR', 'FIOS', 'TRILHA', 'MOSFET', 'MOTOR']
+    v70 = ['3,70 V', '3,40 V', '3,34 V', '3,21 V', '3,06 V', '2,97 V']
+    v30 = ['3,70 V', '2,86 V', '2,62 V', '2,49 V', '2,34 V', '2,25 V']
+    quedas = ['-0,30 / -0,84', '-0,06 / -0,24', '-0,13', '-0,15', '-0,09']
+    n = len(nomes)
+    bw = (w - 120) / n - 18
+    yb = y + h - 34
+    for i, nm in enumerate(nomes):
+        bx = x + 110 + i * (bw + 18)
+        caixa(c, bx, yb, bw, 26, [nm], size=8.2, grossa=(i in (0, 5)))
+        maquina(c, bx + bw / 2, yb - 13, v70[i], 8.4, 'TipoN', alinha='centro', trad=False)
+        maquina(c, bx + bw / 2, yb - 25, v30[i], 8.4, 'Tipo', alinha='centro', trad=False)
+        if i < n - 1:
+            seta(c, bx + bw + 1, yb + 13, bx + bw + 17, yb + 13, lw=0.9)
+            maquina(c, bx + bw + 9, yb + 29, quedas[i], 6.6, 'Tipo', alinha='centro', trad=False)
+    maquina(c, x, yb - 13, '70C + BT2.0', 8.4, 'TipoN')
+    maquina(c, x, yb - 25, '30C + Molex', 8.4, 'Tipo')
+    maquina(c, x, yb + 30, 'queda (V):', 6.8, 'Tipo')
+    maquina(c, x, y + 2, 'A maior perda é dentro da própria bateria: por isso a taxa C pesa mais que tudo.', 8.4)
+
+
+def fig_pwm(c, top):
+    x, y, w, h = _fig(c, 3, 'PWM A 60%: QUEM LEVA A CORRENTE DO MOTOR', top)
+    lx = x + 150
+    gw = w - 160 - 150
+    per = gw / 3
+    linhas = [('porta do MOSFET (3,3 V)', 'on'), ('corrente no MOSFET', 'on'), ('corrente no diodo SS34', 'off')]
+    hh = (h - 26) / 3
+    for k, (nm, qual) in enumerate(linhas):
+        base = y + h - 14 - (k + 1) * hh + 4
+        alto = base + hh * 0.55
+        maquina(c, x, base + hh * 0.2, nm, 7.8, 'Tipo')
+        pts = [(lx, base)]
+        for p in range(3):
+            x0 = lx + p * per
+            x1 = x0 + per * 0.6
+            if qual == 'on':
+                pts += [(x0, base), (x0, alto), (x1, alto), (x1, base), (x0 + per, base)]
+            else:
+                pts += [(x0, base), (x1, base), (x1, alto), (x0 + per, alto), (x0 + per, base)]
+        _linha(c, pts, 1.2)
+    yb = y + 4
+    seta(c, lx, yb, lx + per, yb, dupla=True, lw=0.7)
+    maquina(c, lx + per / 2, yb + 4, '50 us (20 kHz)', 7.2, 'Tipo', alinha='centro', trad=False)
+    seta(c, lx + per, yb, lx + per * 1.6, yb, dupla=True, lw=0.7)
+    maquina(c, lx + per * 1.3, yb + 4, 'D = 60%', 7.2, 'Tipo', alinha='centro', trad=False)
+    xt = lx + gw + 16
+    texto(c, xt, y + h - 22, 'O motor é uma bobina: a corrente não para quando o MOSFET abre. Ela continua pelo '
+          'diodo, que por isso esquenta MAIS quando o motor está devagar (D pequeno).', x + w - xt, 8.2)
+
+
+def fig_logica(c, top):
+    x, y, w, h = _fig(c, 4, 'ALIMENTAÇÃO DA LÓGICA E LEITURA DA BATERIA', top)
+    bw, bh = 96, 32
+    yb = y + h - bh - 2
+    blocos = [('BATERIA', '3,0 a 4,2 V'), ('STEP-UP MT3608', '~85%'), ('5,0 V', 'sonar 15 mA'),
+              ('AMS1117 (DevKit)', '5 V -> 3,3 V'), ('ESP32 + SENSORES', '122 mA média')]
+    corr = [('0,22 A', 'pico 0,52 A'), ('0,137 A', ''), ('0,122 A', ''), ('0,122 A', '')]
+    gap = (w - len(blocos) * bw) / (len(blocos) - 1)
+    for i, (a_, b_) in enumerate(blocos):
+        bx = x + i * (bw + gap)
+        caixa(c, bx, yb, bw, bh, [a_, b_], size=7.8, grossa=(i == 0))
+        if i < len(blocos) - 1:
+            seta(c, bx + bw + 2, yb + bh / 2, bx + bw + gap - 2, yb + bh / 2, lw=0.9)
+            maquina(c, bx + bw + gap / 2, yb + bh / 2 + 5, corr[i][0], 6.8, 'Tipo', alinha='centro', trad=False)
+            if corr[i][1]:
+                maquina(c, bx + bw + gap / 2, yb + bh / 2 - 11, corr[i][1], 6.8, 'Tipo', alinha='centro', trad=False)
+    # divisor da bateria, deitado embaixo da bateria
+    dx = x + 20
+    dy = yb - 22
+    _linha(c, [(dx, yb), (dx, dy)], 0.9)
+    caixa(c, dx + 4, dy - 9, 50, 18, ['R9 10k'], size=7.2)
+    _linha(c, [(dx, dy), (dx + 4, dy)], 0.9)
+    _linha(c, [(dx + 54, dy), (dx + 74, dy)], 0.9)
+    c.circle(dx + 74, dy, 1.8, stroke=0, fill=1)
+    caixa(c, dx + 94, dy - 9, 50, 18, ['R10 10k'], size=7.2)
+    _linha(c, [(dx + 74, dy), (dx + 94, dy)], 0.9)
+    _linha(c, [(dx + 144, dy), (dx + 160, dy)], 0.9)
+    maquina(c, dx + 164, dy - 2.5, 'GND', 7.2, 'Tipo', trad=False)
+    _linha(c, [(dx + 74, dy), (dx + 74, dy - 16)], 0.9)
+    maquina(c, dx + 78, dy - 22, 'GPIO 35 = VBAT / 2', 7.2, 'Tipo')
+    xt = x + 250
+    texto(c, xt, dy + 4, 'O step-up mantém a potência: com a bateria em 3,0 V ele puxa 23% mais corrente que em '
+          '3,7 V. É assim que um pico de rádio com a bateria afundada derruba o ESP32. O divisor gasta só '
+          '0,21 mA: não é ele que descarrega a bateria esquecida.', x + w - xt, 8.2)
+
+
+def fig_enlace(c, top):
+    x, y, w, h = _fig(c, 5, 'DIAGRAMA DE NÍVEIS DO COMANDO (terra -> drone, a 100 m)', top)
+    larg_txt = 190
+    gx, gw = x + 52, w - larg_txt - 70
+    vmin, vmax = -108, 14
+    Y = lambda v: y + 2 + (v - vmin) / (vmax - vmin) * (h - 4)
+    _linha(c, [(gx, Y(vmax)), (gx, Y(vmin))], 0.8)
+    for v in (10, -30, -70, -100):
+        c.line(gx - 3, Y(v), gx, Y(v))
+        maquina(c, gx - 6, Y(v) - 2.5, f'{v} dBm', 6.8, 'Tipo', alinha='dir', trad=False)
+    for v, rot, dy in ((-97, 'sensibilidade rota N: -97 dBm', 3), (-102, 'rota L: -102 dBm', -9)):
+        _linha(c, [(gx, Y(v)), (gx + gw, Y(v))], 0.7, tracejada=True)
+        maquina(c, gx + 8, Y(v) + dy, rot, 6.8, 'Tipo')
+    pts = [(gx, Y(8.5)), (gx + gw * 0.12, Y(8.5)), (gx + gw * 0.50, Y(-71.6)), (gx + gw * 0.64, Y(-71.6)),
+           (gx + gw * 0.80, Y(-91.6)), (gx + gw, Y(-91.6))]
+    _linha(c, pts, 1.4)
+    maquina(c, gx + 4, Y(8.5) + 4, 'sai da terra: +8,5 dBm', 7.2, 'Tipo')
+    maquina(c, gx + gw * 0.31 + 8, Y(-31), 'espaço livre, 100 m: -80 dB', 7.2, 'Tipo')
+    maquina(c, gx + gw * 0.50, Y(-71.6) + 4, 'chega: -71,6 dBm', 7.2, 'Tipo')
+    maquina(c, gx + gw * 0.80, Y(-91.6) + 4, 'chão e corpo: -91,6', 7.2, 'Tipo')
+    xt = x + w - larg_txt
+    texto(c, xt, y + h - 6, 'A 100 m no espaço livre sobram 25 dB. Com chão e corpo sobram só 5 dB na rota N: é o '
+          'limite. A rota L tem mais 5 dB, por isso é ela que segura o drone longe.', larg_txt, 8.0)
+
+
+def fig_fresnel(c, top):
+    x, y, w, h = _fig(c, 6, 'ZONA DE FRESNEL A 100 m (altura exagerada)', top)
+    chao = y + 14
+    meia = (w - 40) / 2 - 10
+    for k, (ht, rot, ok) in enumerate(((0.8, 'terra na mesa (0,8 m)', False), (2.0, 'terra no alto (2 m)', True))):
+        x0 = x + 10 + k * (meia + 30)
+        x1 = x0 + meia
+        esc = (h - 40) / 3.4      # pontos por metro (vertical exagerado)
+        c.setStrokeColor(TINTA)
+        c.setLineWidth(1.2)
+        c.line(x0 - 6, chao, x1 + 6, chao)
+        for i in range(int(meia / 8)):
+            c.line(x0 + i * 8, chao, x0 + i * 8 - 5, chao - 5)
+        ya, yd = chao + ht * esc, chao + 1.0 * esc
+        cx, cy = (x0 + x1) / 2, (ya + yd) / 2
+        r = 1.8 * esc
+        c.saveState()
+        p = c.beginPath()
+        p.rect(x0 - 6, chao, meia + 12, h)
+        c.clipPath(p, stroke=0)
+        c.setDash(3, 2)
+        c.setLineWidth(0.9)
+        c.ellipse(x0, cy - r, x1, cy + r, stroke=1, fill=0)
+        c.restoreState()
+        if not ok:
+            c.saveState()
+            p = c.beginPath()
+            p.rect(x0, chao - r * 2, meia, r * 2)
+            c.clipPath(p, stroke=0)
+            c.setFillColor(Color(0.72, 0.16, 0.14, alpha=0.25))
+            c.ellipse(x0, cy - r, x1, cy + r, stroke=0, fill=1)
+            c.restoreState()
+        c.setFillColor(TINTA)
+        _linha(c, [(x0, ya), (x1, yd)], 0.8)
+        c.rect(x0 - 4, ya - 3, 8, 6, stroke=0, fill=1)
+        c.circle(x1, yd, 3.2, stroke=0, fill=1)
+        maquina(c, x0 + 6, ya + 6, rot, 7.6, 'Tipo')
+        maquina(c, x1 - 4, yd + 6, 'drone (1 m)', 7.6, 'Tipo', alinha='dir')
+        maquina(c, cx, chao - 12 if ok else chao + 4, 'livre' if ok else 'charuto cortado pelo chão', 7.4,
+                'TipoN', alinha='centro')
+
+
+def fig_tempo(c, top):
+    x, y, w, h = _fig(c, 7, 'UM COMANDO NO AR, EM ESCALA (1 Mbps, rota N): 1,55 ms', top)
+    partes = [('DIFS', 50), ('sorteio', 310), ('preâmbulo', 192), ('quadro 85 bytes', 680), ('SIFS', 10),
+              ('ACK', 304)]
+    tot = sum(t for _, t in partes)
+    bx, bw = x + 10, w - 20
+    yb = y + h / 2 - 6
+    xx = bx
+    for i, (nm, t) in enumerate(partes):
+        ww = bw * t / tot
+        c.setStrokeColor(TINTA)
+        c.setLineWidth(0.9)
+        c.setFillColor(Color(0.13, 0.12, 0.11, alpha=0.12 if nm in ('quadro 85 bytes', 'ACK', 'preâmbulo') else 0.0))
+        c.rect(xx, yb, ww, 20, stroke=1, fill=1)
+        c.setFillColor(TINTA)
+        acima = i % 2 == 0
+        maquina(c, xx + ww / 2, yb + 26 if acima else yb - 12, f'{T(nm)} {t} us', 7.4, 'Tipo', alinha='centro',
+                trad=False)
+        xx += ww
+    maquina(c, bx, y - 2, 'Escuro = rádio falando; claro = esperando. Quase 1/4 do tempo é espera: é ela que evita '
+            'que terra, celular e vizinhos falem juntos.', 8.0)
+
+
+def fig_failsafe(c, top):
+    x, y, w, h = _fig(c, 8, 'FAILSAFE NA LINHA DO TEMPO', top)
+    lx, lw = x + 110, w - 130
+    yt = y + h - 26
+    maquina(c, x, yt - 3, 'comandos (20 ms)', 7.6, 'Tipo')
+    n = 34
+    for i in range(n):
+        xx = lx + lw * i / n
+        if i < 8:
+            c.setFillColor(TINTA)
+            c.rect(xx - 1.5, yt - 4, 3, 10, stroke=0, fill=1)
+        elif i < 28:
+            c.setStrokeColor(Color(0.72, 0.16, 0.14))
+            c.setLineWidth(0.9)
+            c.line(xx - 3, yt - 3, xx + 3, yt + 5)
+            c.line(xx - 3, yt + 5, xx + 3, yt - 3)
+    c.setFillColor(TINTA)
+    x8, x28 = lx + lw * 8 / n, lx + lw * 28 / n
+    seta(c, x8, yt - 14, x28, yt - 14, dupla=True, lw=0.7)
+    maquina(c, (x8 + x28) / 2, yt - 26, '20 perdidos seguidos = 0,4 s', 7.6, 'TipoN', alinha='centro')
+    _linha(c, [(x28, yt + 8), (x28, y + 4)], 0.8, tracejada=True)
+    maquina(c, x28 + 4, yt - 3, 'POUSO AUTOMÁTICO', 7.8, 'TipoN')
+    yv = y + 8
+    maquina(c, x, yv + 10, 'velocidade (pior caso)', 7.6, 'Tipo')
+    _linha(c, [(lx, yv), (x8, yv), (x28, yv + 30), (x28 + 30, yv + 30)], 1.3)
+    maquina(c, x28 - 4, yv + 34, '1,8 m/s, 0,37 m', 7.4, 'Tipo', alinha='dir', trad=False)
+    maquina(c, x8 + 4, yv - 9, 'último comando: 25 graus', 7.2, 'Tipo')
+
+
+def enc_capa(c):
+    nova_pagina(c, 'Encarte: cálculos de potência e de comunicação')
+    c.setFillColor(CIANO)
+    c.rect(0, H * 0.55, W, H * 0.45, stroke=0, fill=1)
+    r = random.Random(7070)
+    for _ in range(1600):
+        g = r.uniform(-1, 1)
+        c.setFillColor(Color(0.47 + 0.12 * g, 0.78 + 0.08 * g, 0.80 + 0.07 * g, alpha=0.18))
+        c.circle(r.uniform(0, W), r.uniform(H * 0.55, H), r.uniform(0.5, 3.5), stroke=0, fill=1)
+    c.setFillColor(TINTA)
+    c.setFont('SerifaN', 40)
+    c.drawString(ML + 40, H - 120, T('ENCARTE'))
+    c.setFont('SerifaN', 25)
+    c.drawString(ML + 40, H - 158, T('CÁLCULOS DE POTÊNCIA'))
+    c.drawString(ML + 40, H - 186, T('E DE COMUNICAÇÃO'))
+    c.setFont('Serifa', 13)
+    c.drawString(ML + 40, H - 210, T('as contas por trás da bateria, dos fios, das peças e do rádio do VS-1'))
+    c.setFont('Serifa', 10.5)
+    c.drawRightString(W - MR - 20, H - 120, T('páginas 70-A a 70-J'))
+    c.drawRightString(W - MR - 20, H - 135, T('grampear entre a 70 e a 71'))
+
+    larg = (W - ML - MR - 40 - 2 * 26) / 3
+    x1, x2, x3 = ML + 20, ML + 20 + larg + 26, ML + 20 + 2 * (larg + 26)
+    y0 = H * 0.55 - 34
+    y = titulo(c, x1, y0, 'O QUE É ESTE CAPÍTULO', 10)
+    y = texto(c, x1, y, 'De onde saem os números do manual, conta por conta: quanta corrente os motores puxam, '
+              'por que a bateria tem que ser 70C, quanto tempo o drone voa, quanto esquenta cada peça, até onde '
+              'o rádio alcança e por que o failsafe é 0,4 s.', larg, 8.6) - 4
+    texto(c, x1, y, 'São valores típicos, com o drone da 2ª edição (126 g, motores 1020, hélice de 80 mm, '
+          'LiPo 1S 650 mAh). Troque pelos que você medir: a conta é a mesma.', larg, 8.6)
+
+    y = titulo(c, x2, y0, 'COMO LER CADA CONTA', 10)
+    for rot, s in [('O QUE É:', 'o número que se calcula.'),
+                   ('POR QUE CALCULAR:', 'o que ele decide no projeto.'),
+                   ('COMO CHEGAR:', 'a física e a conta, passo a passo.'),
+                   ('PESO NO DRONE:', 'quanto aquilo mexe no voo.')]:
+        y = rotulado(c, x2, y, rot, s, larg, 8.6)
+    y -= 4
+    for nivel, s in [('ALTO', 'decide se o drone voa ou não.'),
+                     ('MÉDIO', 'muda o desempenho ou o alcance.'),
+                     ('BAIXO', 'conferência: aguenta com folga.')]:
+        selo_peso(c, x2 + 74, y, nivel)
+        maquina(c, x2 + 82, y, s, 8.6)
+        y -= 17
+
+    y = titulo(c, x3, y0, 'ONDE GRAMPEAR', 10)
+    bw, bh = (larg - 16) / 3, 38
+    for i, (a, b) in enumerate([('70', 'listagem'), ('70-A a 70-J', 'este encarte'), ('71', 'anotações')]):
+        caixa(c, x3 + i * (bw + 8), y - bh, bw, bh, [a, b], size=7.8, grossa=(i == 1))
+    y -= bh + 22
+    y = titulo(c, x3, y, 'NESTE ENCARTE', 10)
+    for pag, s in [('70-B a 70-E', 'Potência: corrente, bateria, queda de tensão, tempo de voo, MOSFET, '
+                    'capacitor, lógica e leitura da bateria'),
+                   ('70-F a 70-I', 'Comunicação: enlace, alcance, Fresnel, sinal esperado, pacote, tempo no ar, '
+                    'atraso e failsafe'),
+                   ('70-J', 'Resumo do que cada conta decide e as medidas para anotar')]:
+        maquina(c, x3, y, pag, 8.2, 'TipoN')
+        y = texto(c, x3 + 62, y, s, larg - 62, 8.2) - 3
+
+
+def enc_potencia_1(c):
+    nova_pagina(c, 'Potência: corrente e bateria')
+    col, xa, xb = _cols()
+    y = titulo(c, ML, H - MT, 'CÁLCULOS DE POTÊNCIA (1 de 4)  -  CORRENTE DOS MOTORES E BATERIA', 11)
+    ya = secao(c, xa, y, col, 1, 'QUANTO OS MOTORES PUXAM', 'ALTO',
+          'a corrente que os quatro motores tiram da bateria no máximo e pairando. É o número de onde saem '
+          'todas as outras contas de potência.',
+          'sem ele não dá para escolher bateria, fio, conector nem MOSFET, nem saber quanto tempo o drone voa.',
+          'a hélice empurra o ar. O empuxo cresce com o quadrado da rotação e a potência que ela pede, com o '
+          'cubo. Juntando as duas: potência ~ empuxo elevado a 1,5. A tensão quase não muda, então a corrente '
+          'segue a potência. Para pairar, o empuxo iguala o peso.',
+          ['I máx   = 4 motores x 3 A           = 12 A',
+           'E/P     = 180 g / 126 g             = 1,43',
+           'pairar  = 126 g / 180 g             = 0,70 do empuxo',
+           'I pair. = 12 A x 0,70^1,5           = 7,0 A',
+           'P pair. = 7,0 A x 3,7 V             = 26 W'],
+          peso='é a conta que manda no drone. Cada grama sobe a corrente de pairar: com todos os sensores '
+          '(141 g) o E/P cai para 1,28 e a corrente vai a 8,3 A. Os 3 A por motor são típicos do 1020 com '
+          'hélice de 80 mm: meça o seu e refaça.')
+    yb = secao(c, xb, y, col, 2, 'QUE BATERIA AGUENTA (TAXA C)', 'ALTO',
+          'a corrente que a bateria consegue entregar. A taxa C diz quantas vezes a capacidade: 70C numa '
+          'bateria de 0,65 Ah = 45 A.',
+          'bateria de C baixo não entrega o pico dos motores: a tensão despenca e o ESP32 reinicia no ar. Foi '
+          'o que aconteceu com as de 30C e 45C.',
+          'some o pico dos motores com a lógica e divida pela capacidade em Ah. Depois multiplique por 2 a 3: '
+          'o C impresso é otimista, e perto do limite a célula esquenta e perde tensão.',
+          ['I pico  = 12 A + 0,5 A (lógica)     = 12,5 A',
+           'C mín.  = 12,5 A / 0,65 Ah          = 19C (no papel)',
+           'x 2 a 3 (C otimista, queda, calor)  = 40C a 60C',
+           'compre                              = 70C ou mais'],
+          peso='é a diferença entre voar e reiniciar no ar. Uma 70C de 650 mAh pesa uns 16 a 18 g, 2 a 4 g a '
+          'mais que uma 30C: o E/P cai de 1,43 para ~1,40. Compensa: com a 30C o drone nem segura o ESP32 '
+          'ligado quando os motores puxam.')
+    fig_corrente(c, min(ya, yb) - 8)
+
+
+def enc_potencia_2(c):
+    nova_pagina(c, 'Potência: queda de tensão e tempo de voo')
+    col, xa, xb = _cols()
+    y = titulo(c, ML, H - MT, 'CÁLCULOS DE POTÊNCIA (2 de 4)  -  QUEDA DE TENSÃO E TEMPO DE VOO', 11)
+    ya = secao(c, xa, y, col, 3, 'QUEDA DE TENSÃO COM OS 4 NO MÁXIMO', 'ALTO',
+          'quanto da tensão da bateria se perde até chegar no motor: dentro da célula, no conector, nos fios '
+          'e na trilha da placa.',
+          'o empuxo cai com o QUADRADO da tensão no motor, e o step-up do ESP32 desiste perto de 2,5 V. '
+          'Cada 0,1 V conta.',
+          'lei de Ohm em cada trecho: queda = I x R, com I = 12 A. Os trechos estão em série, então as quedas '
+          'somam. Chega na placa a tensão da bateria menos a soma.',
+          extra=_tab(c, xa, col, [('Trecho', 176), ('R (mOhm)', 50), ('70C+BT2.0', 63), ('30C+Molex', 0)], [
+              ('Célula (resistência interna)', '25 / 70', '0,30 V', '0,84 V'),
+              ('Conector', '5 / 20', '0,06 V', '0,24 V'),
+              ('Fios 22 AWG, 20 cm ida e volta', '11', '0,13 V', '0,13 V'),
+              ('Trilha comum (2 x 50 mm)', '12', '0,15 V', '0,15 V'),
+              ('Chega na placa (de 3,7 V)', '', '3,06 V', '2,34 V'),
+              ('Empuxo que sobra ((V-0,09)/3,6)²', '', '68%', '39%'),
+          ]),
+          peso='com 70C + BT2.0 chegam 3,06 V; com 30C + Molex, 2,34 V e o ESP32 reinicia. O firmware já '
+          'desconta 0,45 V (VBAT_SAG_COMP_V, uns 37 miliohms no total). Fio 20 AWG no lugar do 22 tira mais '
+          '0,05 V e pesa só ~0,5 g a mais.')
+    yb = secao(c, xb, y, col, 4, 'TEMPO DE VOO', 'MÉDIO',
+          'quantos minutos a bateria segura o drone pairando.',
+          'para planejar os voos de ajuste e não descer a LiPo abaixo do seguro.',
+          'capacidade em Ah dividida pela corrente dá horas; vezes 60, minutos. Só se usa 80% da carga: tirar '
+          'mais estraga a LiPo.',
+          ['t (min) = 0,8 x capacidade / I pairar x 60',
+           '650 mAh: 0,8 x 0,65 / 7,0 x 60      = 4,5 min',
+           '530 mAh: 0,8 x 0,53 / 7,0 x 60      = 3,6 min',
+           '1000 mAh (134 g, I = 7,7 A)          = 6,2 min'],
+          peso='não decide se voa, decide quanto tempo. Bateria maior dá mais tempo, mas pesa: a de 1000 mAh '
+          '(22 g) dá 6,2 min, só que o E/P cai para 1,34 e o drone fica mole. Pairando acima de 70% do '
+          'throttle, o tempo cai mais rápido que a conta.')
+    fig_caminho(c, min(ya, yb) - 8)
+
+
+def enc_potencia_3(c):
+    nova_pagina(c, 'Potência: MOSFET, diodo e capacitor')
+    col, xa, xb = _cols()
+    y = titulo(c, ML, H - MT, 'CÁLCULOS DE POTÊNCIA (3 de 4)  -  MOSFET, DIODO E CAPACITOR', 11)
+    ya = secao(c, xa, y, col, 5, 'CALOR NO MOSFET E NO DIODO', 'BAIXO',
+          'o calor que o MOSFET AO3400A e o diodo SS34 de cada motor produzem.',
+          'peça que esquenta demais queima ou solta a solda, e toda perda é energia que não vira empuxo.',
+          'conduzindo, o MOSFET é um resistor de ~30 miliohms (porta em 3,3 V): I² x R x D, com D a fração do '
+          'tempo ligado. Na troca há tensão E corrente juntas por ~0,4 us, 20 mil vezes por segundo. Desligado, '
+          'a corrente do motor gira pelo diodo: 0,4 V x I x (1 - D).',
+          extra=_tab(c, xa, col, [('Perda', 66), ('Conta', 112), ('Máx. 3 A, 95%', 80), ('Pairar 1,75 A, 60%', 0)], [
+              ('Condução', 'I² x R x D', '0,26 W', '0,06 W'),
+              ('Chaveamento', '½ x V x I x 0,4 us x 20 kHz', '0,04 W', '0,03 W'),
+              ('Diodo SS34', '0,4 V x I x (1 - D)', '0,06 W', '0,28 W'),
+              ('Queda no MOSFET', 'I x R', '0,09 V', '0,05 V'),
+          ]),
+          peso='menos de 0,3 W por peça: SOT-23 e SMA aguentam sem dissipador, desde que o cobre em volta fique. '
+          'O que importa aqui é o defeito: MOSFET quente com o motor PARADO é curto (Guia de pesquisa de '
+          'defeitos).')
+    yb = secao(c, xb, y, col, 6, 'CAPACITOR C1 (1000 uF)', 'MÉDIO',
+          'quanto o capacitor de entrada segura a tensão nos pulsos do PWM.',
+          'o PWM liga e desliga os motores 20 mil vezes por segundo. Sem capacitor, esses pulsos vão direto '
+          'para a bateria e os fios e a tensão da placa "pula".',
+          'tensão = carga / capacitância, e carga = corrente x tempo: dV = I x dt / C. No PWM o tempo é um '
+          'pedaço do período de 50 us; numa queda longa, são milissegundos.',
+          ['período do PWM = 1 / 20 kHz         = 50 us',
+           'ondulação = I x D x (1 - D) x T / C',
+           '   = 7 A x 0,25 x 50 us / 1000 uF   = 0,09 V',
+           'queda longa: 0,5 A x 2 ms / 1000 uF = 1 V'],
+          peso='MÉDIO contra o ruído dos pulsos e NENHUM contra queda longa: em 2 ms já perdeu 1 V. Pesa 2 a 3 g; '
+          'capacitor maior pesa mais e não conserta bateria fraca. Queda longa se resolve com 70C e fio grosso.')
+    fig_pwm(c, min(ya, yb) - 8)
+
+
+def enc_potencia_4(c):
+    nova_pagina(c, 'Potência: lógica e leitura da bateria')
+    col, xa, xb = _cols()
+    y = titulo(c, ML, H - MT, 'CÁLCULOS DE POTÊNCIA (4 de 4)  -  LÓGICA E LEITURA DA BATERIA', 11)
+    ya = secao(c, xa, y, col, 7, 'LÓGICA: ESP32, STEP-UP E SENSORES', 'MÉDIO',
+          'a corrente da parte que pensa: ESP32, sensores e os reguladores que alimentam tudo.',
+          'é pouca corrente, mas é a parte que reinicia. Ver como ela cresce quando a bateria cai explica os '
+          'reinícios.',
+          'some as correntes em 5 V (o ESP32 entra em 5 V e o regulador dele baixa para 3,3 V) e calcule a '
+          'potência, P = V x I. O step-up MT3608 (~85%) tira da bateria essa potência dividida pela eficiência: '
+          'I = P / (0,85 x Vbat). Vbat cai, I sobe.',
+          extra=lambda yy: conta(c, xa, _tab(c, xa, col, [('Consumidor', 150), ('Tensão', 48), ('Média', 60), ('Pico', 0)], [
+              ('ESP32 com Wi-Fi (13 dBm)', '3,3 V', '120 mA', '250 mA'),
+              ('BMI160 + BMP280', '3,3 V', '2 mA', '2 mA'),
+              ('Sonar HC-SR04 de baixo', '5 V', '15 mA', '15 mA'),
+          ])(yy) - 10, ['média: 5 V x 0,137 A / 0,85 / 3,7 V = 0,22 A',
+                        'pico:  5 V x 0,267 A / 0,85 / 3,0 V = 0,52 A'], col) + 14,
+          peso='só 3% da corrente do voo, mas o pico de 0,52 A com a bateria afundada é o que derruba o ESP32. '
+          'Por isso o rádio do drone ficou em 13 dBm em vez de 19,5 (pico menor). O regulador do DevKit queima '
+          '34% da potência em calor: é normal ele ficar morno.')
+    yb = secao(c, xb, y, col, 8, 'LER A BATERIA E ESQUECER LIGADA', 'BAIXO',
+          'como o ESP32 lê a tensão da bateria e quanto o drone gasta parado, ligado.',
+          'a leitura decide os avisos de bateria fraca e o pouso automático; e parado ligado o drone continua '
+          'descarregando a LiPo.',
+          'divisor de tensão: Vadc = Vbat x R10 / (R9 + R10), metade com 10k/10k. O ADC tem 4096 passos em '
+          '~3,3 V. Parado, a capacidade dividida pela corrente dá as horas.',
+          ['4,2 V / 2 = 2,1 V no GPIO 35 (cabe nos 3,3 V)',
+           '1 passo = 3,3 V / 4096 x 2           = 1,6 mV',
+           'corrente do divisor = 4,2 V / 20k   = 0,21 mA',
+           'ligado parado ~0,2 A: 0,65 Ah / 0,2 = 3,2 h'],
+          peso='BAIXO no voo, ALTO para a bateria: esquecida ligada, em umas 3 horas passa de 3 V e estraga. '
+          'Desligue sempre ao terminar. O divisor sozinho levaria 4 meses para esvaziar: ele não é o problema.')
+    fig_logica(c, min(ya, yb) - 8)
+
+
+def enc_comunicacao_1(c):
+    nova_pagina(c, 'Comunicação: enlace e alcance')
+    col, xa, xb = _cols()
+    y = titulo(c, ML, H - MT, 'CÁLCULOS DE COMUNICAÇÃO (1 de 4)  -  ENLACE E ALCANCE', 11)
+    ya = secao(c, xa, y, col, 9, 'OS DADOS DO ENLACE', 'ALTO',
+          'os números de partida do rádio: a potência que cada lado transmite, o ganho das antenas e o sinal '
+          'mínimo que o receptor entende (sensibilidade).',
+          'o alcance sai da diferença entre o que sai e o mínimo que precisa chegar. Sem esses números, '
+          'alcance é chute.',
+          'dBm é potência em escala de 10 em 10: 0 dBm = 1 mW e cada +10 dB multiplica por 10, então 8,5 dBm = '
+          '7 mW e 13 dBm = 20 mW. A sensibilidade vem da folha de dados do ESP32 (a da rota L é estimada). '
+          'Guarde 10 dB de folga para o sinal que oscila.',
+          extra=_tab(c, xa, col, [('Item', 186), ('Terra -> drone', 84), ('Drone -> terra', 0)], [
+              ('Leva', 'comando', 'telemetria'),
+              ('Potência de transmissão', '8,5 dBm (7 mW)', '13 dBm (20 mW)'),
+              ('Antena de placa', '0 dBi', '0 dBi'),
+              ('Sensibilidade rota N, 1 Mbps', '-97 dBm', '-97 dBm'),
+              ('Sensibilidade rota L, 250k', '~ -102 dBm', '~ -102 dBm'),
+              ('Folga', '10 dB', '10 dB'),
+          ]),
+          peso='o comando sai da terra com só 8,5 dBm: é o lado fraco do enlace. A mão ou o corpo na frente da '
+          'antena tira 5 a 10 dB, metade do alcance.')
+    yb = secao(c, xb, y, col, 10, 'PERDA NO ESPAÇO LIVRE E ALCANCE', 'ALTO',
+          'quanto o sinal enfraquece só pela distância, sem nada no caminho.',
+          'dá a distância máxima teórica e mostra a regra de ouro: dobrar a distância custa 6 dB.',
+          'a potência se espalha numa esfera, então cai com o quadrado da distância. Em dB, para d em metros e '
+          'f em MHz: FSPL = 20 log d + 20 log f - 27,55. No canal 1 (2412 MHz) fica 20 log d + 40,1. Iguale à '
+          'perda permitida e ache d.',
+          ['permitida = Ptx + antenas - sensib. - folga',
+           'rota N: 8,5 + 97 - 10  = 95,5 dB',
+           'rota L: 8,5 + 102 - 10 = 100,5 dB',
+           'd = 10 ^ ((perda - 40,1) / 20)',
+           'rota N: 590 m        rota L: 1050 m'],
+          peso='isso é no espaço livre. Perto do chão, com corpo, árvores e reflexos, conte 20 dB a mais: o '
+          'alcance cai 10 vezes, ~60 m na rota N e ~100 m na rota L. É esse o número que vale, e só a medida da '
+          'fase 11 confirma.')
+    fig_enlace(c, min(ya, yb) - 8)
+
+
+def enc_comunicacao_2(c):
+    nova_pagina(c, 'Comunicação: Fresnel e sinal esperado')
+    col, xa, xb = _cols()
+    y = titulo(c, ML, H - MT, 'CÁLCULOS DE COMUNICAÇÃO (2 de 4)  -  ZONA DE FRESNEL E SINAL ESPERADO', 11)
+    ya = secao(c, xa, y, col, 11, 'ZONA DE FRESNEL: A ALTURA DA TERRA', 'MÉDIO',
+          'a região em forma de charuto entre as duas antenas por onde passa a maior parte do sinal.',
+          'se o chão, uma mesa ou um carro entra no charuto, o sinal perde muito, mesmo com o drone à vista.',
+          'o raio no meio do caminho é r = 8,66 x raiz(D / f), com D em km e f em GHz. Precisa ficar livre pelo '
+          'menos 60% desse raio.',
+          ['r = 8,66 x raiz( D(km) / 2,412 )',
+           ' 50 m: r = 1,2 m   livre 60% = 0,7 m',
+           '100 m: r = 1,8 m   livre 60% = 1,1 m',
+           '200 m: r = 2,5 m   livre 60% = 1,5 m'],
+          peso='terra em cima da mesa e drone a 100 m: metade do charuto fica no chão. Segurar a terra no alto '
+          '(braço levantado, ~2 m) e voar acima de 1 m vale vários dB, e não custa nem um grama.')
+    yb = secao(c, xb, y, col, 12, 'SINAL ESPERADO (RSSI): PREENCHA NA FASE 11', 'MÉDIO',
+          'o sinal que deveria chegar a cada distância, para comparar com o que a tela mostra.',
+          'medido muito abaixo do esperado é defeito: antena, solda, terra coberta pela mão ou interferência.',
+          'RSSI = Ptx + antenas - FSPL. No drone entra a potência da terra (8,5 dBm); na terra, a do drone '
+          '(13 dBm). Anote o medido na última coluna.',
+          extra=_tab(c, xb, col, [('Distância', 56), ('Perda livre', 62), ('No drone', 62), ('Na terra', 62),
+                                  ('Medido', 0)], [
+              ('1 m', '40 dB', '-32 dBm', '-27 dBm', ''),
+              ('10 m', '60 dB', '-52 dBm', '-47 dBm', ''),
+              ('30 m', '70 dB', '-61 dBm', '-57 dBm', ''),
+              ('50 m', '74 dB', '-66 dBm', '-61 dBm', ''),
+              ('100 m', '80 dB', '-72 dBm', '-67 dBm', ''),
+          ], pad=3.2),
+          peso='é o teste que diz até onde voar. Medido 10 a 20 dB abaixo é normal perto do chão. Abaixo de '
+          '-85 dBm, ou entrega menor que 80% na tela: volte.')
+    fig_fresnel(c, min(ya, yb) - 8)
+
+
+def enc_comunicacao_3(c):
+    nova_pagina(c, 'Comunicação: pacote e tempo no ar')
+    col, xa, xb = _cols()
+    y = titulo(c, ML, H - MT, 'CÁLCULOS DE COMUNICAÇÃO (3 de 4)  -  TAMANHO DO PACOTE E TEMPO NO AR', 11)
+    ya = secao(c, xa, y, col, 13, 'TAMANHO DO PACOTE DE COMANDO', 'BAIXO',
+          'quantos bytes cada comando ocupa no ar.',
+          'do tamanho sai o tempo no ar, e do tempo no ar sai quantos pacotes por segundo cabem no canal.',
+          'conta-se o texto do comando (1 letra = 1 byte) e soma-se o cabeçalho fixo do ESP-NOW e do Wi-Fi '
+          '(endereços, tipo, conferência de erro).',
+          ['VS2:NS1234:C,0.000,-0.120,0.000,0.540,3',
+           'texto do comando                    = 40 bytes',
+           'cabeçalho ESP-NOW + MAC + CRC       ~ 45 bytes',
+           'quadro inteiro ~ 85 bytes x 8       = 680 bits'],
+          peso='40 bytes é pouco. Mandar em texto em vez de binário custa uns 20 bytes a mais, mas deixa ler o '
+          'pacote direto no monitor serial, o que ajuda muito a achar defeito.')
+    yb = secao(c, xb, y, col, 14, 'TEMPO NO AR E OCUPAÇÃO DO CANAL', 'MÉDIO',
+          'quanto tempo cada pacote ocupa o canal 1 e que fração do tempo o drone usa.',
+          'canal cheio é pacote esperando ou batendo com outro: atraso e perda.',
+          'bits / taxa = tempo (680 bits a 1 Mbps = 680 us). Soma-se a espera antes de falar (DIFS + sorteio), '
+          'o preâmbulo, a pausa (SIFS) e a confirmação de entrega (ACK).',
+          extra=lambda yy: conta(c, xb, _tab(c, xb, col, [('Parte', 200), ('Tempo', 0)], [
+              ('Espera (DIFS) + sorteio médio', '50 + 310 us'),
+              ('Preâmbulo + quadro (192 + 680 us)', '872 us'),
+              ('SIFS + confirmação (ACK)', '10 + 304 us'),
+              ('Total por comando', '~1,55 ms'),
+          ])(yy) - 10, ['50 comandos/s x 1,55 ms   = 78 ms/s =  8%',
+                        '1 em 5 na rota L (~3,5 ms) = 35 ms/s =  4%',
+                        'telemetria 10/s x ~2,2 ms = 22 ms/s =  2%',
+                        'ocupação do canal 1       ~ 14% do tempo'], col) + 14,
+          peso='14% deixa folga, mas os Wi-Fi vizinhos no canal 1 dividem o mesmo tempo. Com muito roteador '
+          'por perto, a entrega cai: voe longe deles.')
+    fig_tempo(c, min(ya, yb) - 8)
+
+
+def enc_comunicacao_4(c):
+    nova_pagina(c, 'Comunicação: atraso e failsafe')
+    col, xa, xb = _cols()
+    y = titulo(c, ML, H - MT, 'CÁLCULOS DE COMUNICAÇÃO (4 de 4)  -  ATRASO E FAILSAFE', 11)
+    ya = secao(c, xa, y, col, 15, 'ATRASO: DO DEDO AO MOTOR', 'MÉDIO',
+          'o tempo entre o dedo na tela e a hélice mudar de rotação.',
+          'atraso grande faz o piloto corrigir demais e o drone "balança na mão".',
+          'as etapas estão em série, então os tempos somam. A espera do próximo comando é, em média, metade '
+          'do intervalo entre comandos (20 ms / 2 = 10 ms).',
+          extra=_tab(c, xa, col, [('Etapa', 236), ('Típico', 0)], [
+              ('Toque -> WebSocket do celular para a terra', '5 a 20 ms'),
+              ('Espera do próximo comando (50 por segundo)', '0 a 20 ms'),
+              ('Terra -> drone (ESP-NOW, com repetição)', '2 a 5 ms'),
+              ('Laço de controle (400 Hz)', '0 a 2,5 ms'),
+              ('Motor e hélice mudam de rotação', '~30 ms'),
+              ('Total', '~50 a 80 ms'),
+          ]),
+          peso='50 a 80 ms é bom para pilotar. O que mais pesa é o próprio motor (~30 ms) e o Wi-Fi do celular, '
+          'não o ESP-NOW. Hélice mais leve responde mais rápido.')
+    yb = secao(c, xb, y, col, 16, 'FAILSAFE: POR QUE 0,4 s', 'ALTO',
+          'quanto tempo sem comando o drone espera antes de pousar sozinho, e o que ele faz nesse tempo.',
+          'curto demais: pousa à toa por um pacote perdido. Longo demais: o drone vai embora sem controle.',
+          'pacote perdido ao acaso: a chance de perder N seguidos é p elevado a N. Movimento: inclinado, '
+          'a = g x tan(ângulo); depois de t, v = a x t e a distância é ½ x a x t².',
+          ['0,4 s / 20 ms = 20 comandos seguidos',
+           'perdendo 30% de cada: 0,3^20 = 3 x 10^-11',
+           'duas rotas: perda = pN x pL (menor ainda)',
+           'pior caso, 25 graus: a = 9,8 x tan 25 = 4,6 m/s²',
+           'em 0,4 s: v = 1,8 m/s e anda 0,37 m'],
+          peso='é segurança. Com 0,4 s o drone anda no máximo ~0,4 m seguindo o último comando antes de começar '
+          'a pousar, e um failsafe falso por azar é praticamente impossível. Disparou: o rádio caiu de verdade.')
+    fig_failsafe(c, min(ya, yb) - 8)
+
+
+def enc_resumo(c):
+    nova_pagina(c, 'Resumo dos cálculos')
+    y = titulo(c, ML, H - MT, 'RESUMO: O QUE CADA CONTA DECIDE', 11)
+    larg = W - ML - MR
+    y = tabela(c, ML, y, [('Nº', 24), ('Conta', 170), ('Resultado', 150), ('Peso', 50),
+                          ('Se ignorar', larg - 394)], [
+        ('1', 'Corrente dos motores', '12 A máx., 7 A pairando', 'ALTO', 'bateria, fio e conector errados'),
+        ('2', 'Taxa C da bateria', '70C ou mais', 'ALTO', 'ESP32 reinicia no ar'),
+        ('3', 'Queda de tensão', '3,06 V na placa (70C)', 'ALTO', 'empuxo some; com 30C, 2,34 V'),
+        ('4', 'Tempo de voo', '4,5 min (650 mAh)', 'MÉDIO', 'LiPo descarregada demais'),
+        ('5', 'Calor no MOSFET e diodo', 'menos de 0,3 W', 'BAIXO', 'nada; serve para achar curto'),
+        ('6', 'Capacitor C1', '0,09 V de ondulação', 'MÉDIO', 'ruído nos sensores e no ESP32'),
+        ('7', 'Lógica e step-up', '0,22 A média, 0,52 A pico', 'MÉDIO', 'reinício com bateria baixa'),
+        ('8', 'Ler a bateria / esquecer ligada', '1,6 mV por passo; 3,2 h', 'BAIXO', 'LiPo estragada'),
+        ('9', 'Dados do enlace', 'comando é o lado fraco', 'ALTO', 'alcance superestimado'),
+        ('10', 'Espaço livre e alcance', '~60 m (N) / ~100 m (L) real', 'ALTO', 'voar além do rádio'),
+        ('11', 'Zona de Fresnel', '1,1 m livres a 100 m', 'MÉDIO', 'sinal cai com o drone à vista'),
+        ('12', 'Sinal esperado (RSSI)', 'tabela da fase 11', 'MÉDIO', 'defeito de antena passa batido'),
+        ('13', 'Tamanho do pacote', '85 bytes', 'BAIXO', '-'),
+        ('14', 'Tempo no ar', '~14% do canal', 'MÉDIO', 'perda perto de muito roteador'),
+        ('15', 'Atraso', '~50 a 80 ms', 'MÉDIO', 'pilotagem "borrachuda"'),
+        ('16', 'Failsafe', '0,4 s, anda até 0,37 m', 'ALTO', 'drone sem controle'),
+    ], fs=7.6, fcab=6.9, entre=9.0, pad=2.3, cab_alt=15)
+    y = titulo(c, ML, y - 16, 'MEÇA E ANOTE (o seu drone)', 10)
+    meio = (larg - 20) / 2
+    tabela(c, ML, y, [('Medida', 200), ('Valor', meio - 200)], [
+        ('Peso total com bateria', '________ g'),
+        ('Corrente de 1 motor no máximo', '________ A'),
+        ('Pairar (% de throttle na tela)', '________ %'),
+        ('Tensão na placa, 4 no máximo', '________ V'),
+    ], fs=7.6, fcab=6.9, entre=9.2, pad=3.0, cab_alt=15)
+    tabela(c, ML + meio + 20, y, [('Medida', 200), ('Valor', meio - 200)], [
+        ('Tempo de voo até o aviso', '________ min'),
+        ('Alcance com entrega acima de 80%', '________ m'),
+        ('RSSI a 50 m (drone / terra)', '______ / ______ dBm'),
+        ('Data e técnico', '____/____/______  ________'),
+    ], fs=7.6, fcab=6.9, entre=9.2, pad=3.0, cab_alt=15)
+    carimbo(c, W - 120, 56, ['DEPTO. TÉCNICO', 'CONFERIDO', '08 DEZ 2026'], size=9)
+
+
+def gera_encarte(lang):
+    """python3 manual_antigo.py --encarte [pt|en|es]  ->  folhas 70-A a 70-J, para grampear."""
+    global LANG, TR, rnd
+    LANG = lang
+    TR = {}
+    if lang != 'pt':
+        with open(os.path.join(AQUI, 'traducoes', lang + '.json'), encoding='utf-8') as f:
+            TR = {k: v for k, v in json.load(f).items() if v}
+    TR_VALORES.clear()
+    TR_VALORES.update(TR.values())
+    nomes = {'pt': 'ENCARTE_CALCULOS_70A-70J.pdf', 'en': 'INSERT_CALCULATIONS_70A-70J_EN.pdf',
+             'es': 'ENCARTE_CALCULOS_70A-70J_ES.pdf'}
+    saida = os.path.join(AQUI, nomes[lang])
+    for lst in (PAGINAS, INSERCOES, INDICE, LISTA_PAG, ROTULOS):
+        lst.clear()
+    ROTULOS.extend(ENC_ROTULOS)
+    rnd = random.Random(1970)
+    c = canvas.Canvas(saida, pagesize=(W, H))
+    c.setTitle('VS-1 - ' + T('Cálculos de potência e comunicação'))
+    c.setAuthor('VoaSul - Departamento Tecnico')
+    for pagina in (enc_capa, enc_potencia_1, enc_potencia_2, enc_potencia_3, enc_potencia_4,
+                   enc_comunicacao_1, enc_comunicacao_2, enc_comunicacao_3, enc_comunicacao_4, enc_resumo):
+        pagina(c)
+    c.save()
+    ROTULOS.clear()
+    print(f'{saida}: {len(PAGINAS)} paginas')
+
+
 # =============================================================== montagem do PDF
 
 def gera(lang):
@@ -1746,6 +2503,7 @@ def gera(lang):
 
 def main():
     """python3 manual_antigo.py [pt|en|es ...]   (sem argumento: os tres)
+       python3 manual_antigo.py --encarte [pt|en|es]   (folhas 70-A a 70-J, calculos)
        python3 manual_antigo.py --coleta saida.json   (todos os textos traduziveis, para traduzir)"""
     global COLETA
     args = sys.argv[1:]
@@ -1755,6 +2513,13 @@ def main():
         with open(args[1], 'w', encoding='utf-8') as f:
             json.dump(list(COLETA), f, ensure_ascii=False, indent=0)
         print(f'{len(COLETA)} textos em {args[1]}')
+        return
+    if args[:1] == ['--encarte']:
+        for lang in (args[1:] or ['pt']):
+            FALTA.clear()
+            gera_encarte(lang)
+            if FALTA and lang != 'pt':
+                print(f'  {lang}: {len(FALTA)} texto(s) sem traducao')
         return
     for lang in (args or ['pt', 'en', 'es']):
         FALTA.clear()
