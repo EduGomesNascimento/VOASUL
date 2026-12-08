@@ -50,6 +50,19 @@ void Motors::begin() {
 
 void Motors::write(uint8_t idx, float value) {
   value = constrain(value, 0.0f, 1.0f);
+#if MODO_FONTE
+  // Ultima porta antes do pino: teto por motor, teto da soma e rampa de subida (ver config.h).
+  value = fminf(value, FONTE_MAX_DUTY);
+  float outros = 0.0f;
+  for (uint8_t j = 0; j < 4; j++) if (j != idx) outros += _pwm[j];
+  value = fminf(value, fmaxf(0.0f, FONTE_MAX_SOMA - outros));
+  const uint32_t agora = micros();
+  float dt = (agora - _pwmUs[idx]) * 1e-6f;
+  if (_pwmUs[idx] == 0 || dt > 0.1f) dt = 0.1f;
+  _pwmUs[idx] = agora;
+  if (value > _pwm[idx]) value = fminf(value, _pwm[idx] + FONTE_RAMPA * dt);
+#endif
+  _pwm[idx] = value;
   platPwmWrite(kPwmPins[idx], (uint16_t)(value * kMaxDuty + 0.5f));
 }
 

@@ -195,7 +195,7 @@ static void flightInit() {
   if (imu.calibrate(800)) {
     ahrs.reset();
     altEst.reset();
-    setState(ST_DISARMED, "pronto - desarmado");
+    setState(ST_DISARMED, MODO_FONTE ? "pronto - desarmado (MODO FONTE: motores limitados)" : "pronto - desarmado");
   } else {
     setState(ST_FATAL, "falha ao calibrar o giroscopio");
   }

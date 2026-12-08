@@ -17,7 +17,8 @@ void stubReset() {
 }
 
 unsigned long millis() { return stubMillis; }
-unsigned long micros() { return 0; }
+unsigned long stubMicros = 0;   // so o teste do MODO_FONTE avanca isto
+unsigned long micros() { return stubMicros; }
 void delay(unsigned long) {}
 void delayMicroseconds(unsigned int) {}
 

@@ -25,13 +25,16 @@ public:
   bool spooling() const;
 
   float out[4] = {0, 0, 0, 0};       // FR, RR, RL, FL depois do mixer (0..1)
+  float pwm(uint8_t i) const { return _pwm[i]; }   // o que foi de fato para o pino (MODO_FONTE corta)
 
 private:
   bool _enabled = false;
   bool _spoolOn = false;             // rampa de partida em andamento
   uint32_t _spoolMs = 0;             // instante em que ela comecou
   float _thrPrev = 0.0f;             // throttle comum do ciclo anterior
-  uint32_t _testeMs = 0;             // ultima chamada de testa() (rampa)
+  uint32_t _testeMs = 0;
+  float _pwm[4] = {0, 0, 0, 0};      // ultimo valor escrito no pino
+  uint32_t _pwmUs[4] = {0, 0, 0, 0}; // instante dessa escrita (rampa do MODO_FONTE)             // ultima chamada de testa() (rampa)
   float spoolCeil(uint8_t idx) const;
   void write(uint8_t idx, float value);
 };

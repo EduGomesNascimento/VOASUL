@@ -97,6 +97,13 @@ Cada fase valida uma coisa só, então quando algo falhar você sabe o que mudou
 (ESP32) ou a terra (ESP32-C3), acha a porta sozinho e usa as imagens prontas de `gravar/binarios/`.
 O esptool vem no zip do firmware; sem ele, o .bat usa o do Python ou baixa o oficial da Espressif.
 
+**Testar com fonte fraca no lugar da bateria:** opção **[8] Drone MODO FONTE** do GRAVAR.bat
+(ou `pio run -e esp32dev_fonte -t upload`). O PWM de cada motor fica em no máximo 35 %, os 4
+somados em 60 %, e sobe devagar (0 → 35 % em ~0,9 s) — vale para armar, voar e a tela MOTORES.
+A página mostra "MODO FONTE: motores limitados". Fonte em 4,0 V (nunca acima de 4,2 V na placa),
+capacitor de 470–1000 µF na entrada ajuda. Para voar com bateria, grave de novo a opção [1].
+Os limites estão em `include/config.h` (`FONTE_MAX_DUTY`, `FONTE_MAX_SOMA`, `FONTE_RAMPA`).
+
 ```bash
 pip install platformio
 cd drone

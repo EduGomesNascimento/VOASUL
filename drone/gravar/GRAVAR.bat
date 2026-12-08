@@ -21,6 +21,7 @@ rem ==========================================================================
 
 set "BIN_DRONE=%~dp0binarios\drone_esp32_COMPLETO_0x0.bin"
 set "BIN_TERRA=%~dp0binarios\terra_esp32c3_COMPLETO_0x0.bin"
+set "BIN_FONTE=%~dp0binarios\drone_esp32_MODO_FONTE_COMPLETO_0x0.bin"
 set "ET_VER=v5.1.0"
 set "ET_URL=https://github.com/espressif/esptool/releases/download/%ET_VER%/esptool-%ET_VER%-windows-amd64.zip"
 set "ET_CACHE=%LOCALAPPDATA%\voasul-esptool"
@@ -52,6 +53,7 @@ echo   [4] Apagar a memoria da terra   - ESP32-C3
 echo   [5] Ver as portas USB/COM
 echo   [6] Instalar o driver USB da placa - CP2102 / CP210x
 echo   [7] Ver as mensagens do ESP - monitor serial
+echo   [8] Drone MODO FONTE - motores limitados, para testar com fonte fraca
 echo   [0] Sair
 echo.
 set "OPC="
@@ -63,6 +65,7 @@ if "%OPC%"=="4" goto apaga_terra
 if "%OPC%"=="5" goto portas
 if "%OPC%"=="6" goto driver
 if "%OPC%"=="7" goto monitor
+if "%OPC%"=="8" goto fonte
 if "%OPC%"=="0" goto fim
 goto menu
 
@@ -70,6 +73,12 @@ goto menu
 set "CHIP=esp32"
 set "ARQ=%BIN_DRONE%"
 set "NOME=DRONE - ESP32"
+goto grava
+
+:fonte
+set "CHIP=esp32"
+set "ARQ=%BIN_FONTE%"
+set "NOME=DRONE MODO FONTE - ESP32"
 goto grava
 
 :terra

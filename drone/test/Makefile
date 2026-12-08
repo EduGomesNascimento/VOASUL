@@ -25,11 +25,16 @@ SYNTAX_SRC := ../src/bmi160.cpp ../src/bmp280.cpp ../src/ahrs.cpp ../src/pid.cpp
               ../src/avoidance.cpp ../src/battery.cpp ../src/sha1.cpp \
               ../src/websocket.cpp ../src/platform.cpp ../src/opticalflow.cpp ../src/main.cpp
 
-.PHONY: all check syntax flowhw rotas clean sim sim_asan
+.PHONY: all check syntax flowhw rotas fonte clean sim sim_asan
 all: check
 
-check: tests flowhw rotas
+check: tests flowhw rotas fonte
 	./tests
+
+# MODO_FONTE (motores limitados para fonte fraca): teto por motor, teto da soma e rampa
+fonte: fonte/teste_fonte.cpp ../src/motors.cpp ../include/config.h ../include/motors.h stubs/stubs.cpp
+	$(CXX) $(CXXFLAGS) -DMODO_FONTE=1 -o fonte/teste_fonte_bin fonte/teste_fonte.cpp ../src/motors.cpp ../src/platform.cpp stubs/stubs.cpp
+	./fonte/teste_fonte_bin
 
 # as duas rotas de radio terra <-> drone (include/rotas.h) contra um radio simulado com perda
 rotas: rotas/teste_rotas.cpp ../include/rotas.h

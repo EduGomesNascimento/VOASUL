@@ -62,6 +62,21 @@
 // diferencial que o PID produz passa intacto, entao a malha de atitude nao
 // ganha atraso nenhum com isso. Descida nao e limitada -- cortar potencia
 // depressa e sempre seguro.
+// ---------------------------------------------------------------- MODO FONTE (bancada)
+// Para testar com fonte FRACA no lugar da bateria. Vale para TUDO que liga motor (armar, voo e a
+// tela MOTORES), direto no PWM -- nao tem como uma parte do codigo passar por cima:
+//   - cada motor no maximo FONTE_MAX_DUTY;
+//   - os 4 somados no maximo FONTE_MAX_SOMA (o que sobra para um, falta para o outro);
+//   - o PWM sobe no maximo FONTE_RAMPA por segundo. O pico na partida e o que derruba fonte:
+//     motor parado nao tem forca contra-eletromotriz e puxa quase a corrente de travado.
+// PWM limita a corrente MEDIA. Um capacitor de 470-1000 uF na entrada da placa faz a fonte ver
+// essa media em vez dos pulsos. Com bateria boa: MODO_FONTE 0 (ou grave o binario normal).
+#ifndef MODO_FONTE
+#define MODO_FONTE        0
+#endif
+#define FONTE_MAX_DUTY    0.35f   // por motor
+#define FONTE_MAX_SOMA    0.60f   // os 4 juntos (ex.: 1 motor a 35% + outro a 25%, ou 4 a 15%)
+#define FONTE_RAMPA       0.40f   // por segundo: 0 -> 35% em ~0,9 s
 #define MOTOR_SLEW_UP        4.0f
 
 // ---------------------------------------------------------------- BATERIA
