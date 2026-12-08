@@ -15,7 +15,10 @@ Courier Prime e Old Standard TT (OFL).
 import io
 import math
 import os
+import json
 import random
+import re
+import sys
 
 import fitz
 from PIL import Image, ImageDraw, ImageOps
@@ -34,6 +37,7 @@ ESQUEMA_PDF = os.path.join(DRONE, 'docs', 'esquema.pdf')
 COMPONENTES_PDF = os.path.join(DRONE, 'kicad', 'saidas', 'componentes_pagina.pdf')
 COBRE_PDF = os.path.join(DRONE, 'kicad', 'saidas', 'transferencia_B_Cu.pdf')
 FOTO_3D = os.path.join(DRONE, 'kicad', 'saidas', 'drone3d_iso.png')
+FOTO_REAL = os.path.join(DRONE, 'docs', 'fotos', 'vs1_prototipo_dez2026.jpg')
 LOGO_SVG = os.path.join(SITE, 'assets', 'img', 'logo-voasul-branco.svg')
 
 W, H = landscape(A4)
@@ -54,6 +58,41 @@ ML, MR, MT, MB = 62, 42, 46, 44          # margens (a esquerda leva os furos)
 rnd = random.Random(1985)
 INSERCOES = []                            # (pagina, pdf, pagina_pdf, retangulo, recorte)
 PAGINAS = []                              # titulos para o indice
+
+# =============================================================== idiomas
+# O texto do manual e escrito em portugues aqui mesmo; as outras linguas saem de
+# traducoes/<lingua>.json ({texto em portugues: traducao}). Texto sem traducao sai em
+# portugues e e listado no fim (python3 manual_antigo.py --faltando en).
+# A listagem do programa (parte III) nao e traduzida: e o codigo-fonte como esta.
+LANG = 'pt'
+TR = {}
+TR_VALORES = set()
+FALTA = set()
+COLETA = None
+IDIOMAS = {
+    'pt': ('MANUAL_VS1_USO_E_SERVICO.pdf', 'VS-1 - Manual de Uso e Servico'),
+    'en': ('MANUAL_VS1_USER_AND_SERVICE_EN.pdf', 'VS-1 - User and Service Manual'),
+    'es': ('MANUAL_VS1_USO_Y_SERVICIO_ES.pdf', 'VS-1 - Manual de Uso y Servicio'),
+}
+
+
+def T(s):
+    if not isinstance(s, str) or not any(ch.isalpha() for ch in s):
+        return s
+    if COLETA is not None and s not in COLETA:
+        COLETA[s] = None
+    if LANG == 'pt':
+        return s
+    t = TR.get(s)
+    if t is None:
+        m = re.match(r'(- |\d+\. )(.+)$', s, re.S)
+        if m and m.group(2) in TR:
+            return m.group(1) + TR[m.group(2)]
+        resto = s.split('. ', 1)[1] if re.match(r'\d+\. ', s) else None
+        if s not in TR_VALORES and resto not in TR_VALORES:
+            FALTA.add(s)
+        return s
+    return t
 
 
 # =============================================================== papel e maquina
@@ -83,8 +122,10 @@ def papel(c, furos=True, fundo=PAPEL):
             y += 21.3
 
 
-def maquina(c, x, y, s, size=10.5, fonte='Maquina', cor=TINTA, sobe=0.28, alinha='esq'):
+def maquina(c, x, y, s, size=10.5, fonte='Maquina', cor=TINTA, sobe=0.28, alinha='esq', trad=True):
     """Texto batido a maquina: cada tipo cai um pouco fora da linha e com tinta diferente."""
+    if trad:
+        s = T(s)
     if alinha != 'esq':
         w = pdfmetrics.stringWidth(s, fonte, size)
         x -= w if alinha == 'dir' else w / 2
@@ -94,7 +135,7 @@ def maquina(c, x, y, s, size=10.5, fonte='Maquina', cor=TINTA, sobe=0.28, alinha
             c.setFillColor(Color(cor.red + k * 0.5, cor.green + k * 0.5, cor.blue + k * 0.45,
                                  alpha=rnd.uniform(0.82, 1.0)))
             c.setFont(fonte, size)
-            c.drawString(x + rnd.uniform(-0.12, 0.12), y + rnd.uniform(-sobe, sobe), ch)
+            c.drawString(x, y, ch)
         x += pdfmetrics.stringWidth(ch, fonte, size)
     return x
 
@@ -116,8 +157,8 @@ def quebra(s, largura, fonte, size):
 
 def texto(c, x, y, s, largura, size=10.5, entre=None, fonte='Maquina', recuo=0):
     entre = entre or size * 1.45
-    for i, ln in enumerate(quebra(s, largura - recuo, fonte, size)):
-        maquina(c, x + (recuo if i else 0), y, ln, size, fonte)
+    for i, ln in enumerate(quebra(T(s), largura - recuo, fonte, size)):
+        maquina(c, x + (recuo if i else 0), y, ln, size, fonte, trad=False)
         y -= entre
     return y
 
@@ -142,8 +183,8 @@ def titulo(c, x, y, s, size=11):
 
 def carimbo(c, x, y, linhas, ang=12, size=13):
     c.saveState()
-    c.translate(x, y)
-    c.rotate(ang)
+    c.translate(x, y)   # carimbo reto: ang fica so por compatibilidade
+    linhas = [T(l) for l in linhas]
     w = max(pdfmetrics.stringWidth(l, 'Grotesca', size) for l in linhas) + 18
     h = len(linhas) * size * 1.25 + 10
     c.setStrokeColor(Color(CARIMBO.red, CARIMBO.green, CARIMBO.blue, alpha=0.75))
@@ -161,7 +202,7 @@ def carimbo(c, x, y, linhas, ang=12, size=13):
 def nova_pagina(c, titulo_indice=None, furos=True):
     if PAGINAS:
         c.showPage()
-    PAGINAS.append(titulo_indice)
+    PAGINAS.append(T(titulo_indice) if titulo_indice else None)
     papel(c, furos)
     n = len(PAGINAS)
     if n > 1:
@@ -180,7 +221,7 @@ def tabela(c, x, y, colunas, linhas, fs=8.2, fcab=7.4, pad=3.2, entre=None, cab_
     # cabecalho em serifa, caixa alta espacada (como nos impressos da epoca)
     alturas = []
     for row in linhas:
-        n = max(len(quebra(str(cel), w - 2 * pad, 'Tipo', fs)) for (_, w), cel in zip(colunas, row))
+        n = max(len(quebra(T(str(cel)), w - 2 * pad, 'Tipo', fs)) for (_, w), cel in zip(colunas, row))
         alturas.append(n * entre + 2 * pad + 1)
     total = cab_alt + sum(alturas)
     c.setLineWidth(0.9)
@@ -189,7 +230,7 @@ def tabela(c, x, y, colunas, linhas, fs=8.2, fcab=7.4, pad=3.2, entre=None, cab_
     for cab, w in colunas:
         c.setFillColor(TINTA)
         c.setFont('SerifaN', fcab)
-        cab_u = cab.upper()
+        cab_u = T(cab).upper()
         tw = pdfmetrics.stringWidth(cab_u, 'SerifaN', fcab) + 0.6 * len(cab_u)
         cx = xx + (w - tw) / 2
         for ch in cab_u:
@@ -206,8 +247,8 @@ def tabela(c, x, y, colunas, linhas, fs=8.2, fcab=7.4, pad=3.2, entre=None, cab_
         xx = x
         for (_, w), cel in zip(colunas, row):
             ly = yy - pad - fs
-            for ln in quebra(str(cel), w - 2 * pad, 'Tipo', fs):
-                maquina(c, xx + pad, ly, ln, fs, 'Tipo', sobe=0.15)
+            for ln in quebra(T(str(cel)), w - 2 * pad, 'Tipo', fs):
+                maquina(c, xx + pad, ly, ln, fs, 'Tipo', sobe=0.15, trad=False)
                 ly -= entre
             xx += w
         yy -= h
@@ -356,26 +397,26 @@ def capa(c):
     c.restoreState()
     c.setFillColor(TINTA)
     c.setFont('SerifaN', 30)
-    c.drawRightString(W - 64, H - 92, 'MANUAL DE USO')
-    c.drawRightString(W - 64, H - 124, 'E SERVIÇO')
+    c.drawRightString(W - 64, H - 92, TR.get('CAPA1', 'MANUAL DE USO') if LANG != 'pt' else 'MANUAL DE USO')
+    c.drawRightString(W - 64, H - 124, TR.get('CAPA2', 'E SERVIÇO') if LANG != 'pt' else 'E SERVIÇO')
     c.setFont('SerifaN', 21)
-    c.drawRightString(W - 64, H - 152, 'QUADRICÓPTERO VS-1')
+    c.drawRightString(W - 64, H - 152, T('QUADRICÓPTERO VS-1'))
     c.setFont('Serifa', 12)
-    c.drawRightString(W - 64, H - 174, 'Uso, Esquemário, Especificações e Listagem do Programa')
+    c.drawRightString(W - 64, H - 174, T('Uso, Esquemário, Especificações e Listagem do Programa'))
     # faixa preta com a marca
     c.setFillColor(Color(0.06, 0.06, 0.06))
     c.rect(W * 0.40, H * 0.255, W * 0.60, H * 0.21, stroke=0, fill=1)
     c.drawImage(logo_branco(), W * 0.47, H * 0.315, height=H * 0.13, width=H * 0.13 * 901 / 354, mask='auto')
     c.setFillColor(Color(0.95, 0.95, 0.95))
     c.setFont('Grotesca', 13)
-    c.drawRightString(W - 40, H * 0.272, 'Departamento Técnico Nacional')
+    c.drawRightString(W - 40, H * 0.272, T('Departamento Técnico Nacional'))
     c.setFillColor(TINTA)
     c.setFont('Grotesca', 12)
-    c.drawRightString(W - 40, H * 0.205, 'Seção de Treinamento e')
-    c.drawRightString(W - 40, H * 0.175, 'Literatura Técnica')
+    c.drawRightString(W - 40, H * 0.205, T('Seção de Treinamento e'))
+    c.drawRightString(W - 40, H * 0.175, T('Literatura Técnica'))
     c.setFont('Tipo', 8)
-    c.drawString(64, 52, 'ESP32 . BMI160 . BMP280 . HC-SR04 x2 . FC-51 x2 . PMW3901 (opc.) . ESP-NOW')
-    c.drawString(64, 40, 'Esquema rev. B  .  Firmware de 01/12/2026  .  2a edicao: uso + servico + listagem')
+    c.drawString(64, 52, T('ESP32 . BMI160 . BMP280 . HC-SR04 x2 . FC-51 x2 . PMW3901 (opc.) . ESP-NOW'))
+    c.drawString(64, 40, T('Esquema rev. B  .  Firmware de 01/12/2026  .  2a edicao: uso + servico + listagem'))
 
 
 def expediente(c):
@@ -456,7 +497,7 @@ def indice_desenha(doc, pagina_idx):
     for k, (t, n) in enumerate(itens):
         col, row = divmod(k, porcol)
         x, y = ML + 20 + col * (lar + 40), y0 - row * entre
-        parte_ = t.startswith('PARTE')
+        parte_ = t.startswith(T('PARTE'))
         fonte = 'TipoN' if parte_ else 'Maquina'
         x1 = maquina(c, x, y, t.upper() if parte_ else t, fs, fonte)
         num = f'{n:>2}'
@@ -485,8 +526,9 @@ def caracteristicas(c):
         ('Obstáculos', 'HC-SR04 frontal (freia pela velocidade e para a ~0,5 m). IR laterais DESLIGADOS '
                         '(TEM_IR 0): só com 2 FC-51, o PIR de domo não serve'),
         ('Fluxo óptico', 'PMW3901 pela SPI, opcional: segura a posição de 8 cm a 2,5 m de altura'),
-        ('Motores', '4 coreless 1020, MOSFET AO3400A, PWM de 20 kHz com 10 bits'),
-        ('Alimentação', 'LiPo 1S 3,7 V 500 a 600 mAh, 25C ou mais; step-up MT3608 ajustado em 5,0 V'),
+        ('Motores', '4 coreless 1020, MOSFET AO3400A, PWM de 20 kHz com 10 bits; hélice de 2 pás, 80 mm, furo 1 mm'),
+        ('Alimentação', 'LiPo 1S 3,7 V 500 a 650 mAh, 70C ou mais (30C e 45C não aguentam o tranco dos motores), BT2.0 ou XT30; '
+                         'step-up MT3608 ajustado em 5,0 V'),
         ('Rádio', 'ESP-NOW no canal 1 pela estação terra (ESP32-C3), duas rotas: normal e longo alcance '
                   '(LR 250 kbps), troca automática; 50 comandos/s, 10 telemetrias/s'),
         ('Pilotagem', 'Página no celular: rede VOASUL-TERRA, endereço 192.168.4.1'),
@@ -507,7 +549,7 @@ def blocos(c):
     nova_pagina(c, 'Diagrama em blocos')
     titulo(c, ML, H - MT, 'DIAGRAMA EM BLOCOS', 11)
     # coordenadas a mao, em pontos
-    caixa(c, 80, 395, 120, 54, ['BATERIA', 'LiPo 1S 3,7 V', '500-600 mAh'], grossa=True)
+    caixa(c, 80, 395, 120, 54, ['BATERIA', 'LiPo 1S 3,7 V', '500-650 mAh'], grossa=True)
     caixa(c, 80, 270, 120, 54, ['STEP-UP U2', 'MT3608', 'saída 5,0 V'])
     caixa(c, 290, 345, 150, 100, ['CONTROLADORA U1', 'ESP32 DevKitC', '400 Hz no núcleo 1',
                                   'rádio no núcleo 0', 'LED no GPIO 2'], grossa=True)
@@ -561,7 +603,7 @@ def equivalencia(c):
     nova_pagina(c, 'Equivalência entre referência e peça')
     y = titulo(c, ML, H - MT, 'EQUIVALÊNCIA ENTRE REFERÊNCIA E PEÇA', 11)
     linhas = [
-        ('J1', 'Bateria LiPo 1S', '500-600 mAh, 25C, Molex 51005', '1S de mesma capacidade. NUNCA 2S'),
+        ('J1', 'Bateria LiPo 1S', '500-650 mAh, 70C, BT2.0 / XT30', 'Molex 51005 ou PH2.0 (perdem tensão). NUNCA 2S'),
         ('U1', 'ESP32 DevKitC 38 pinos', 'WROOM-32, fileiras a 25,4 mm', 'WROOM-32U com antena externa'),
         ('U2', 'Step-up MT3608', 'ajustado em 5,0 V', 'outro step-up de 2 A, mesma pinagem'),
         ('U3', 'GY-BMI160 (7 pinos)', 'I2C 0x69 (SAO no 3V3)', '-'),
@@ -580,6 +622,7 @@ def equivalencia(c):
         ('R11, R12', 'Divisor do ECHO (série)', '1 k', '-'),
         ('R13, R14', 'Divisor do ECHO (terra)', '2 k', '1k8 ou 2k2'),
         ('M1-M4', 'Motor coreless', '1020, 2 CW + 2 CCW', '8520 (mais forte, mais corrente)'),
+        ('-', 'Hélice 2 pás', '80 mm, furo 1,0 mm (cad/helice.py)', '65 a 75 mm injetada'),
         ('F (bancada)', 'Fusível de lâmina', '3 A', '4 A. O de 5 A já não protege a placa'),
     ]
     tabela(c, ML, y, [('Ref.', 62), ('Peça', 168), ('Valor / tipo', 200), ('Substituto aceito', W - ML - MR - 430)],
@@ -675,7 +718,7 @@ def montagem(c):
     col = (W - ML - MR - 24) / 2
     fases = [
         ('FASE 0 - DECISÕES', 'Veja se o ESP32 é WROOM-32 (antena desenhada) ou 32U (conector U.FL). Meça 25,4 mm '
-         'entre as fileiras. Bateria 1S de 500 a 600 mAh. Disco de fenolite de face simples.'),
+         'entre as fileiras. Bateria 1S de 500 a 650 mAh, 70C. Disco de fenolite de face simples.'),
         ('FASE 1 - FIRMWARE NO USB', 'GRAVAR.bat opções 1 e 2, ou pelo PlatformIO (-e esp32dev e -e terra). '
          'Monitor a 115200: o boot não pode reiniciar em loop. A rede aparece e a página abre.'),
         ('FASE 2 - SENSORES NA PROTOBOARD', 'BMI160 em 16/18 (0x69), BMP280 em 21/22 (0x76). Parado: roll e pitch '
@@ -816,7 +859,7 @@ def operacao(c):
         'POUSAR: desce a ~0,4 m/s e desliga sozinho ao tocar o chão.',
     ]
     for i, p in enumerate(passos, 1):
-        y = texto(c, ML, y, f'{i}. {p}', 470, 8.9, recuo=14) - 3
+        y = texto(c, ML, y, f'{i}. {T(p)}', 470, 8.9, recuo=14) - 3
     y = titulo(c, ML, y - 14, 'CHECKLIST ANTES DE CADA VOO', 11)
     for item in ['bateria em 4,1 V ou mais', 'hélices firmes e nos motores certos (CW / CCW)',
                  'nada solto: fio, fita, velcro', 'celular conectado e telemetria chegando',
@@ -843,6 +886,7 @@ def mensagens(c):
     linhas = [
         ('calibrando - nao encoste no drone', 'medindo o giroscópio (3 s)', 'esperar, sem tocar'),
         ('pronto - desarmado', 'pode armar', '-'),
+        ('... (MODO FONTE: motores limitados)', 'firmware de bancada (opção [8])', 'para voar: gravar a [1]'),
         ('baixe o throttle antes de armar', 'throttle acima de 5%', 'manche esquerdo embaixo'),
         ('coloque o drone nivelado para armar', 'inclinado mais de 25 graus', 'nivelar'),
         ('bateria muito fraca para armar', 'bateria crítica', 'carregar'),
@@ -884,16 +928,21 @@ def defeitos(c):
         ('Pousa sozinho logo depois de decolar', 'bateria fraca ou drone pesado (paira acima de 65%)', 'carregar; tirar peso; fios mais grossos'),
         ('ESP32 reinicia ao acelerar', '5 V afundando', 'C2 colado no pino 5V; reajustar o MT3608; fio da bateria'),
         ('Sonar sem leitura', 'sem 5 V, divisor aberto, ou rente ao chão (< 3 cm)', 'medir 5 V no J2 e o divisor 1k/2k'),
-        ('IR sempre acusando', 'trimpot sensível demais ou FC-51 no 5 V', 'girar o trimpot; alimentar no 3V3'),
         ('Fluxo óptico "sem leitura"', 'chão liso ou fora de 8 cm a 2,5 m', 'piso com textura; voar na faixa'),
         ('Gravação não começa', 'cabo só de carga; driver', 'cabo de dados; GRAVAR.bat [6]; BOOT (C3: BOOT + RESET)'),
         ('Conexão cai e volta', 'ESP32 do drone reiniciando (a tela avisa "reiniciou")',
-         'fio da bateria direto no J1; C2; bateria 25C; ver reset na opção [7]'),
+         'fio da bateria direto no J1; C2; bateria 70C; ver reset na opção [7]'),
         ('192.168.4.1 não abre (tempo esgotado)', 'celular saiu da rede (sem internet)',
          'desligar Assistência Wi-Fi e entrada automática; reabrir'),
         ('Motor não gira no teste mas gira com 3 V', 'driver: MOSFET, R de porta, solda',
          'medir a porta com o botão apertado; trocar Q'),
         ('Teste para sozinho', 'soltou o botão, sinal caiu 0,4 s ou 3 s em força alta', 'normal: apertar de novo'),
+        ('Tensão cai ao ligar os motores', 'bateria de C baixo ou conector fino; na fonte, luz C.C. = limite de corrente',
+         'bateria 70C+ e BT2.0/XT30; fonte com AMPS em HI e CURRENT no máximo; firmware [8]'),
+        ('Bateria vai a ~1 V em segundos', 'curto, MOSFET em curto ou bateria estragada',
+         'fonte a 4 V, limite 0,5 A: parado tem de dar ~0,01 A. Célula < 3 V parada: descartar'),
+        ('ROLL / PITCH longe de 0 com o drone reto', 'BMI160 torto, solto ou pendurado nos fios',
+         'colar o BMI160 reto, face para cima; religar nivelado. NÃO armar antes'),
     ]
     tabela(c, ML, y, [('Sintoma', 205), ('Causa provável', 245), ('Correção', W - ML - MR - 450)], linhas,
            fs=7.2, entre=8.8, pad=2.4)
@@ -961,7 +1010,7 @@ def contracapa(c):
 # =============================================================== PARTES (folhas de rosto)
 
 def parte(c, numero, nome, sub, itens):
-    nova_pagina(c, f'PARTE {numero} - {nome.title()}')
+    nova_pagina(c, f"{T('PARTE')} {numero} - {T(nome).title()}")
     c.setFillColor(CIANO)
     c.rect(0, H * 0.52, W, H * 0.48, stroke=0, fill=1)
     r = random.Random(numero.__len__() * 31 + len(nome))
@@ -971,11 +1020,11 @@ def parte(c, numero, nome, sub, itens):
         c.circle(r.uniform(0, W), r.uniform(H * 0.52, H), r.uniform(0.5, 3.5), stroke=0, fill=1)
     c.setFillColor(TINTA)
     c.setFont('SerifaN', 44)
-    c.drawString(ML + 40, H - 150, f'PARTE {numero}')
+    c.drawString(ML + 40, H - 150, f"{T('PARTE')} {numero}")
     c.setFont('SerifaN', 26)
-    c.drawString(ML + 40, H - 190, nome)
+    c.drawString(ML + 40, H - 190, T(nome))
     c.setFont('Serifa', 13)
-    c.drawString(ML + 40, H - 214, sub)
+    c.drawString(ML + 40, H - 214, T(sub))
     y = H * 0.52 - 40
     for t in itens:
         y = texto(c, ML + 40, y, t, W - ML - MR - 80, 10.2) - 4
@@ -997,8 +1046,8 @@ def conheca(c):
     y = titulo(c, ML, H - 196, 'ESPECIFICAÇÕES PARA O USUÁRIO', 11)
     linhas = [
         ('Peso de decolagem', 'até 126 g (pese o seu: pág. de anotações)'),
-        ('Bateria', 'LiPo 1S 3,7 V, 500 a 600 mAh, 25C ou mais, conector com polaridade marcada'),
-        ('Tempo de voo', 'estimado em 4 a 6 min com 600 mAh; meça o seu nos primeiros voos'),
+        ('Bateria', 'LiPo 1S 3,7 V, 500 a 650 mAh, 70C ou mais, conector BT2.0 ou XT30 com polaridade marcada'),
+        ('Tempo de voo', 'estimado em 4 a 6 min com 650 mAh; meça o seu nos primeiros voos'),
         ('Alcance', 'NÃO MEDIDO: faça a tabela distância x sinal da fase 11 antes de voar longe'),
         ('Altura', 'sonar até 3,5 m; acima disso segura pelo barômetro (menos preciso)'),
         ('Velocidades', 'inclina até 25 graus; gira até 180 graus/s; sobe e desce até 0,8 m/s (ALT HOLD)'),
@@ -1023,6 +1072,44 @@ def conheca(c):
         yy = texto(c, xt + 6, yy - 12, d, W - MR - xt - 6, 8.3) - 6
 
 
+def foto_prototipo(c):
+    """A foto do prototipo montado, em preto e branco, como nas fotos dos manuais antigos."""
+    nova_pagina(c, 'O VS-1 montado (foto)')
+    y = titulo(c, ML, H - MT, 'O VS-1 MONTADO', 11)
+    im = Image.open(FOTO_REAL)
+    im = ImageOps.exif_transpose(im).convert('L')
+    w0, h0 = im.size
+    im = im.crop((int(w0 * 0.15), int(h0 * 0.05), int(w0 * 0.90), int(h0 * 0.92)))
+    im = ImageOps.autocontrast(im, cutoff=1)
+    im.thumbnail((1400, 1400))
+    buf = io.BytesIO()
+    im.save(buf, 'JPEG', quality=82)
+    buf.seek(0)
+    iw, ih = im.size
+    ah = y - MB - 46
+    aw = ah * iw / ih
+    x = ML + 6
+    c.setFillColor(Color(1, 1, 1))
+    c.rect(x - 8, MB + 30, aw + 16, ah + 16, stroke=0, fill=1)          # borda branca de foto
+    c.drawImage(ImageReader(buf), x, MB + 38, width=aw, height=ah)
+    c.setStrokeColor(TINTA)
+    c.setLineWidth(0.6)
+    c.rect(x - 8, MB + 30, aw + 16, ah + 16, stroke=1, fill=0)
+    maquina(c, x - 8, MB + 16, 'Foto 1 - protótipo montado no frame de palito, com as hélices impressas de 80 mm.', 8.2, 'Tipo')
+    xt = x + aw + 34
+    yy = titulo(c, xt, y, 'O QUE SE VÊ NA FOTO', 10)
+    for t in [
+        'No centro, a controladora ESP32 encaixada na placa de face única.',
+        'Nas pontas, os 4 motores coreless 1020 colados nos braços de palito, com as hélices impressas.',
+        'Na borda, o sonar HC-SR04 que mede a distância.',
+        'Os fios vermelho e preto vão para a fonte de bancada (teste em MODO FONTE) ou para a bateria.',
+        'Os dois capacitores eletrolíticos (C1 e C2) seguram a tensão quando os motores puxam corrente.',
+    ]:
+        yy = texto(c, xt, yy, '- ' + t, W - MR - xt, 8.6, recuo=8) - 4
+    texto(c, xt, yy - 10, 'Antes de voar: fios presos (nada solto perto das hélices), BMI160 colado reto e '
+          'bateria 1S de 70C ou mais.', W - MR - xt, 8.6)
+
+
 def primeiro_uso(c):
     nova_pagina(c, 'Primeiro uso: gravar e ligar')
     y = titulo(c, ML, H - MT, 'GRAVAR O PROGRAMA (só na primeira vez ou numa versão nova)', 11)
@@ -1035,7 +1122,7 @@ def primeiro_uso(c):
         'Se ficar parado em "Connecting...": segure BOOT no ESP32 (no C3: segure BOOT, aperte RESET, solte BOOT).',
         'Terminou com "Hard resetting": pronto. Opção [7] mostra as mensagens do ESP (monitor serial).',
     ], 1):
-        y = texto(c, ML, y, f'{i}. {p}', 450, 8.9, recuo=14) - 3
+        y = texto(c, ML, y, f'{i}. {T(p)}', 450, 8.9, recuo=14) - 3
     yb = tabela(c, ML + 470, H - MT + 8, [('Opção', 46), ('O que faz', W - MR - ML - 516)], [
         ('[1]', 'grava o DRONE (ESP32 DevKit 38 pinos), arquivo completo a partir de 0x0'),
         ('[2]', 'grava a ESTAÇÃO TERRA (ESP32-C3 Super Mini)'),
@@ -1043,6 +1130,7 @@ def primeiro_uso(c):
         ('[5]', 'lista as portas USB/COM'),
         ('[6]', 'instala o driver USB CP2102 / CP210x'),
         ('[7]', 'monitor serial a 115200, sem reiniciar o ESP ao abrir'),
+        ('[8]', 'drone em MODO FONTE: motores limitados (35% cada, 60% os 4) para testar com fonte de bancada'),
         ('[0]', 'sair'),
     ], fs=8.2)
     y = titulo(c, ML, min(y, yb) - 18, 'LIGAR PELA PRIMEIRA VEZ', 11)
@@ -1055,7 +1143,7 @@ def primeiro_uso(c):
         'Virar app: no Safari, Compartilhar -> Adicionar à Tela de Início ("VoaSul"). Abre em tela cheia, '
         'deitado. No Chrome do Android: menu -> Instalar app.',
     ], 1):
-        y = texto(c, ML, y, f'{i}. {p}', W - ML - MR, 8.9, recuo=14) - 3
+        y = texto(c, ML, y, f'{i}. {T(p)}', W - ML - MR, 8.9, recuo=14) - 3
     carimbo(c, W - 140, 90, ['SEM BATERIA', 'PARA GRAVAR'], ang=-8, size=12)
 
 
@@ -1135,7 +1223,7 @@ def operacao(c):
         'Emergência: DESARMAR + 2o toque corta os motores NA HORA, mesmo no ar. Ele cai.',
     ]
     for i, p in enumerate(passos, 1):
-        y = texto(c, ML, y, f'{i}. {p}', 470, 8.8, recuo=14) - 3
+        y = texto(c, ML, y, f'{i}. {T(p)}', 470, 8.8, recuo=14) - 3
     y = titulo(c, ML, y - 10, 'CHECKLIST ANTES DE CADA VOO', 11)
     for item in ['bateria em 4,1 V ou mais', 'hélices firmes e nos motores certos (CW / CCW)',
                  'nada solto: fio, fita, velcro', 'celular na VOASUL-TERRA e telemetria chegando',
@@ -1190,6 +1278,47 @@ def teste_motores(c):
     carimbo(c, W - 120, 95, ['SEM HÉLICE', 'ATÉ 30%'], ang=10, size=12)
 
 
+def modo_fonte(c):
+    nova_pagina(c, 'Bancada com fonte: MODO FONTE')
+    y = titulo(c, ML, H - MT, 'TESTAR COM FONTE DE BANCADA  -  MODO FONTE (GRAVAR.bat opção [8])', 11)
+    col = (W - ML - MR - 30) / 2
+    y = texto(c, ML, y, 'Para testar o drone com uma fonte de bancada no lugar da bateria. Fonte de laboratório '
+              'costuma entregar só 1 a 3 A, e os 4 motores no máximo pedem 6 a 12 A: sem limite, a fonte entra '
+              'em limite de corrente, a tensão despenca e o ESP32 reinicia. O MODO FONTE segura os motores dentro '
+              'do que ela aguenta. Ele NÃO VOA: para voar, grave de novo a opção [1].', W - ML - MR, 8.9) - 6
+    ya = titulo(c, ML, y, 'O QUE O MODO FONTE LIMITA', 10)
+    ya = tabela(c, ML, ya, [('Limite', 120), ('Valor', col - 120)], [
+        ('Cada motor', 'no máximo 35% de PWM (FONTE_MAX_DUTY)'),
+        ('Os 4 somados', 'no máximo 60% (FONTE_MAX_SOMA): o que sobra para um falta para o outro'),
+        ('Subida', '0 a 35% em ~0,9 s (FONTE_RAMPA): motor parado puxa quase a corrente de travado'),
+        ('Onde vale', 'em tudo que liga motor: armar, voar e a tela MOTORES. Direto no PWM, nada passa por cima'),
+        ('Na tela', 'a mensagem fica "pronto - desarmado (MODO FONTE: motores limitados)"'),
+    ], fs=8.0)
+    texto(c, ML, ya - 12, 'O PWM limita a corrente MÉDIA, não os pulsos. Um capacitor de 470 a 1000 uF (10 V ou mais, '
+          '- no GND) na entrada da placa faz a fonte ver a média. Os limites ficam em include/config.h.',
+          col, 8.3)
+    xb = ML + col + 30
+    yb = titulo(c, xb, y, 'COMO LIGAR A FONTE', 10)
+    for i, p in enumerate([
+        'Saída da fonte DESLIGADA. Ajuste 4,0 V. Corrente: botão AMPS em HI e CURRENT no máximo.',
+        'Fios no lugar da bateria (J1). Confira a polaridade 2 vezes: invertido queima o ESP32 e os MOSFETs.',
+        'Fio grosso e curto: garra de teste fina perde tensão com 2 a 3 A.',
+        'Ligue a saída. Meça NA PLACA: perto de 4 V. Nunca acima de 4,2 V medido na placa.',
+        'Primeiro sem hélice, um motor de cada vez pela tela MOTORES. Anote a corrente de cada um.',
+    ], 1):
+        yb = texto(c, xb, yb, f'{i}. {T(p)}', col, 8.6, recuo=14) - 2
+    y2 = min(ya - 52, yb) - 10
+    y2 = titulo(c, ML, y2, 'LENDO O VISOR DA FONTE', 10)
+    tabela(c, ML, y2, [('O que aparece', 250), ('Significa', 230), ('O que fazer', W - ML - MR - 480)], [
+        ('motores parados: ~0,01 A, luz C.V. (verde)', 'placa boa, sem curto', 'pode testar os motores'),
+        ('motores parados: mais de 0,3 A', 'curto: MOSFET em curto ou diodo invertido', 'desligar; o MOSFET que esquentou é o culpado'),
+        ('girando: luz C.C. (vermelha) e a tensão cai', 'a fonte bateu no limite de corrente', 'AMPS em HI, CURRENT no máximo; menos força na tela'),
+        ('com a fonte tudo gira e nada reinicia', 'a placa está boa: o problema era a bateria', 'bateria 1S 70C+, conector BT2.0 / XT30'),
+        ('com a fonte também cai ou reinicia', 'defeito na placa (fusível, MOSFET, fiação)', 'ver Guia de pesquisa de defeitos'),
+    ], fs=7.8, entre=9.4, pad=2.6)
+    carimbo(c, W - 120, 80, ['MODO FONTE', 'NÃO VOA'], ang=-10, size=12)
+
+
 def seguranca(c):
     nova_pagina(c, 'Segurança automática e bateria')
     y = titulo(c, ML, H - MT, 'O QUE O DRONE FAZ SOZINHO', 11)
@@ -1216,7 +1345,8 @@ def seguranca(c):
         ('3,8 V', 'para guardar por mais de uma semana'),
     ], fs=8.2)
     yy = titulo(c, xt, yb2 - 20, 'CUIDADOS', 11)
-    for t in ['Carregador próprio de 1S (4,20 V), em cima de superfície que não queima, olhando.',
+    for t in ['Bateria de 70C ou mais. Com menos, a tensão despenca quando os motores puxam e o ESP32 reinicia.',
+              'Carregador próprio de 1S (4,20 V), em cima de superfície que não queima, olhando.',
               'Estufada, furada ou quente: não use. Descarte em ponto de coleta, nunca no lixo.',
               'Desligue a bateria ao terminar: o ESP32 continua puxando corrente.']:
         yy = texto(c, xt, yy, '- ' + t, W - MR - xt, 8.5, recuo=8) - 2
@@ -1227,7 +1357,7 @@ def seguranca(c):
     texto(c, ML, y, 'Se mesmo assim cai e volta, quase sempre é o ESP32 do drone REINICIANDO por queda de '
           'tensão quando os motores puxam corrente (a tela mostra "o drone reiniciou: queda de energia"): '
           'nenhum rádio resolve isso. Fio grosso e curto da bateria direto em J1, capacitor C2 no pino 5V, '
-          'bateria carregada e 25C ou mais. No celular: desligue a Assistência Wi-Fi e a entrada automática.',
+          'bateria carregada e 70C ou mais. No celular: desligue a Assistência Wi-Fi e a entrada automática.',
           450, 8.6)
 
 
@@ -1247,13 +1377,23 @@ def painel_site(c):
         'navegador: importe o arquivo.',
         'Para usar o site, o celular precisa sair da rede do drone e voltar para a internet.',
     ], 1):
-        y = texto(c, ML, y, f'{i}. {p}', W - ML - MR - 220, 9.0, recuo=14) - 4
+        y = texto(c, ML, y, f'{i}. {T(p)}', W - ML - MR - 220, 9.0, recuo=14) - 4
     carimbo(c, W - 150, H - 150, ['DADOS SÓ', 'NO CELULAR'], ang=-10, size=12)
 
 
 # =============================================================== PARTE II - extras de servico
 
 DESCR = {
+    'MODO_FONTE': '1 = motores limitados para testar com fonte de bancada (GRAVAR.bat [8])',
+    'VBAT_TOLERA_CHAO_MS': 'no chão, logo depois de armar, tolera bateria crítica por isto (ms)',
+    'DRONE_TX_POWER': 'potência do rádio do drone (menor = pico de corrente menor)',
+    'RADIO_LONGO_ALCANCE': '1 = rota de longo alcance (LR) ligada',
+    'SONAR_MIN_M': 'leitura mínima válida do sonar (m)',
+    'SONAR_MAX_M': 'leitura máxima válida do sonar (m)',
+    'SONAR_MAX_TILT_DEG': 'acima desta inclinação o sonar de baixo é ignorado',
+    'HTTP_PORT': 'porta da página de pilotagem',
+    'FLOW_MAX_HEIGHT_M': 'acima disso o fluxo óptico é ignorado',
+    'FLOW_I_LIMIT_DEG': 'limite do integrador do fluxo óptico (graus)',
     'MOTOR_TEST_MAX': 'teto do teste pela página (= MOTOR_MAX)',
     'MOTOR_TEST_ALTO': 'acima disso é teste de empuxo (com hélice)',
     'MOTOR_TEST_ALTO_MS': 'tempo máximo seguido em potência alta (ms)',
@@ -1324,14 +1464,15 @@ def parametros(c):
     cols = [('Nome', 128), ('Valor', 62), ('Função', larg - 190)]
     for k, grupo in enumerate(paginas):
         nova_pagina(c, 'Parâmetros do firmware (include/config.h)' if k == 0 else None)
-        titulo(c, ML, H - MT, f'PARÂMETROS DO FIRMWARE  -  include/config.h  ({k + 1} de {len(paginas)})', 11)
+        titulo(c, ML, H - MT, T('PARÂMETROS DO FIRMWARE  -  include/config.h  ({a} de {b})').format(a=k + 1, b=len(paginas)), 11)
         meio = (len(grupo) + 1) // 2
         for j, metade in enumerate((grupo[:meio], grupo[meio:])):
             linhas = [(n, v.replace('f', '') if v[:1].isdigit() or v[:1] == '-' else v, d) for _, n, v, d in metade]
             tabela(c, ML + j * (larg + 16), H - MT - 18, cols, linhas, fs=6.6, fcab=6.6, pad=2.4, cab_alt=14)
         if k == len(paginas) - 1:
-            texto(c, ML, MB + 16, f'Tabela tirada automaticamente do arquivo ({len(ps)} parâmetros). Mudou um '
-                  'valor: grave de novo (pág. de gravação). Pinos: include/board_esp32.h.', W - ML - MR, 8.2)
+            texto(c, ML, MB + 16, T('Tabela tirada automaticamente do arquivo ({n} parâmetros). Mudou um '
+                  'valor: grave de novo (pág. de gravação). Pinos: include/board_esp32.h.').format(n=len(ps)),
+                  W - ML - MR, 8.2)
 
 
 def protocolo(c):
@@ -1387,6 +1528,8 @@ def gravar_compilar(c):
         ('cd test && make sim', 'roda os 24 cenários do simulador (./sim_bin 30 = 720 rodadas)'),
         ('cd test && make sim_ir', 'mesmo ensaio com os IR ligados (TEM_IR 1)'),
         ('cd test && make rotas', 'as duas rotas de rádio contra rádio simulado com perda'),
+        ('pio run -e esp32dev_fonte -t upload', 'drone em MODO FONTE (motores limitados; = GRAVAR.bat [8])'),
+        ('cd test && make check', 'testes de lógica, rotas de rádio e o limite do MODO FONTE'),
         ('esptool merge-bin ...', 'gera os .bin COMPLETOS (0x0) que o GRAVAR.bat usa'),
     ]
     yb = tabela(c, ML, y, [('Comando (pasta drone/)', 230), ('Para que serve', 230)], linhas_cmd, fs=8.2)
@@ -1444,7 +1587,7 @@ def listagem(c):
     for arq in LISTAGEM:
         cam = os.path.join(DRONE, arq)
         src = open(cam, encoding='utf-8').read().rstrip('\n').split('\n')
-        fita.append(('', f'==== {arq}  ({len(src)} linhas) ' + '=' * 60, 'cab', arq, len(src)))
+        fita.append(('', f"==== {arq}  ({len(src)} {T('linhas')}) " + '=' * 60, 'cab', arq, len(src)))
         for i, ln in enumerate(src, 1):
             for a, b in TROCA.items():
                 ln = ln.replace(a, b)
@@ -1486,8 +1629,8 @@ def listagem(c):
         arq_atual = next((f[3] for f in bloco if f[3]), '')
         c.setFillColor(FITA)
         c.setFont('TipoN', 7.4)
-        c.drawString(xl0, H - 26, f'VOASUL VS-1   LISTAGEM DO PROGRAMA   FIRMWARE 01/12/2026   {arq_atual}')
-        c.drawRightString(xl1, H - 26, f'FOLHA {k + 1:03d} / {total_pag:03d}')
+        c.drawString(xl0, H - 26, f"VOASUL VS-1   {T('LISTAGEM DO PROGRAMA')}   FIRMWARE 01/12/2026   {arq_atual}")
+        c.drawRightString(xl1, H - 26, f"{T('FOLHA')} {k + 1:03d} / {total_pag:03d}")
         c.setFont('Tipo', 7)
         c.drawCentredString(W / 2, 14, f'- {len(PAGINAS)} -')
         for i, (num, s, tipo, arq, nl) in enumerate(bloco):
@@ -1529,9 +1672,21 @@ def parte3_sumario(doc, pagina_idx):
 
 # =============================================================== montagem do PDF
 
-def main():
+def gera(lang):
+    global LANG, TR, SAIDA, rnd
+    LANG = lang
+    TR = {}
+    if lang != 'pt':
+        with open(os.path.join(AQUI, 'traducoes', lang + '.json'), encoding='utf-8') as f:
+            TR = {k: v for k, v in json.load(f).items() if v}
+    TR_VALORES.clear()
+    TR_VALORES.update(TR.values())
+    SAIDA = os.path.join(AQUI, IDIOMAS[lang][0])
+    for lst in (PAGINAS, INSERCOES, INDICE, LISTA_PAG):
+        lst.clear()
+    rnd = random.Random(1985)
     c = canvas.Canvas(SAIDA + '.tmp', pagesize=(W, H))
-    c.setTitle('VS-1 - Manual de Uso e Servico')
+    c.setTitle(IDIOMAS[lang][1])
     c.setAuthor('VoaSul - Departamento Tecnico')
     capa(c)
     expediente(c)
@@ -1542,10 +1697,12 @@ def main():
         'de pilotagem, voar passo a passo, testar os motores, o que o drone faz sozinho para se proteger, '
         'cuidados com a bateria e o painel do piloto no site.'])
     conheca(c)
+    foto_prototipo(c)
     primeiro_uso(c)
     tela(c)
     operacao(c)
     teste_motores(c)
+    modo_fonte(c)
     seguranca(c)
     painel_site(c)
     parte(c, 'II', 'MANUAL DE SERVIÇO', 'para o técnico e o montador', [
@@ -1589,6 +1746,27 @@ def main():
     doc.save(SAIDA, garbage=4, deflate=True)
     os.remove(SAIDA + '.tmp')
     print(f'{SAIDA}: {len(doc)} paginas')
+
+
+def main():
+    """python3 manual_antigo.py [pt|en|es ...]   (sem argumento: os tres)
+       python3 manual_antigo.py --coleta saida.json   (todos os textos traduziveis, para traduzir)"""
+    global COLETA
+    args = sys.argv[1:]
+    if args[:1] == ['--coleta']:
+        COLETA = {}
+        gera('pt')
+        with open(args[1], 'w', encoding='utf-8') as f:
+            json.dump(list(COLETA), f, ensure_ascii=False, indent=0)
+        print(f'{len(COLETA)} textos em {args[1]}')
+        return
+    for lang in (args or ['pt', 'en', 'es']):
+        FALTA.clear()
+        gera(lang)
+        if FALTA:
+            print(f'  {lang}: {len(FALTA)} texto(s) sem traducao, sairam em portugues:')
+            for t in sorted(FALTA):
+                print('    ', t[:100])
 
 
 if __name__ == '__main__':
