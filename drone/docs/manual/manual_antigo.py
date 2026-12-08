@@ -101,12 +101,8 @@ def papel(c, furos=True, fundo=PAPEL):
     c.setFillColor(fundo)
     c.rect(0, 0, W, H, stroke=0, fill=1)
     r = random.Random(len(PAGINAS) * 7 + 3)
-    # manchas de tempo, bem leves
-    for _ in range(3):
-        x, y, rr = r.uniform(0, W), r.uniform(0, H), r.uniform(50, 140)
-        for k in range(6):   # borda irregular: varios circulos fracos sobrepostos
-            c.setFillColor(Color(0.55, 0.45, 0.25, alpha=0.008))
-            c.circle(x + r.uniform(-12, 12), y + r.uniform(-12, 12), rr * r.uniform(0.7, 1.0), stroke=0, fill=1)
+    # (sem manchas de tempo: circulos com alpha muito baixo viram arcos pretos
+    #  no leitor de PDF do iPhone)
     # pontinhos da fibra do papel
     for _ in range(700):
         g = r.uniform(0.35, 0.7)
